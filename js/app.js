@@ -6,6 +6,7 @@ import * as t from './telas.js';
 import * as conta from './conta.js';
 import { telaFeed, publicar, excluirPost, carregarMais } from './feed.js';
 import { telaConta, telaConfirme, telaLinkEnviado } from './telas-conta.js';
+import * as lembrete from './lembrete.js';
 import { ic } from './icones.js';
 
 const $ = (s) => document.querySelector(s);
@@ -60,7 +61,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) guard
 let animar = null; // seletor do check que acabou de ser marcado
 let eraVisitante = null;
 async function desenha({ novaPagina = false } = {}) {
-  if (!novaPagina && main.querySelector('form')) return; // não apaga o que a pessoa está digitando
+  if (!novaPagina && (main.querySelector('form') || document.activeElement?.name === 'hora')) return; // não apaga o que a pessoa está digitando
   const minha = ++vez, html = await tela();
   if (minha !== vez) return;
   const visitante = document.body.classList.contains('visitante');
@@ -132,6 +133,7 @@ main.addEventListener('click', async (e) => {
   } else if ('sincronizar' in b.dataset) conta.sincronizar();
   else {
     b.disabled = true;
+    await lembrete.desligar();
     await conta.sair();
     location.hash = '#/hoje';
     avisa('Você saiu da conta');
@@ -147,13 +149,31 @@ main.addEventListener('click', async (e) => {
     else { await carregarMais(); main.innerHTML = await telaFeed('lista'); }
   } catch { b.disabled = false; avisa('Sem conexão. Tente de novo.'); }
 });
+/* Lembrete diário */
+main.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-lembrete],[data-adiar]');
+  if (!b) return;
+  if ('adiar' in b.dataset) { lembrete.adiar(); return desenha(); }
+  const acao = b.dataset.lembrete, h = main.querySelector('[name=hora]').value;
+  if (acao === 'ligar' && !h) return avisa('Escolha um horário');
+  b.disabled = true;
+  const r = acao === 'ligar' ? await lembrete.ligar(h) : acao === 'testar' ? await lembrete.testar() : await lembrete.desligar();
+  avisa(r?.erro ?? { ligar: `Lembrete ligado para as ${h}`, testar: 'O teste chega em até 2 minutos. Pode fechar o app.', desligar: 'Lembrete desligado' }[acao]);
+  b.disabled = false;
+  if (acao !== 'testar') desenha();
+});
+main.addEventListener('change', async (e) => {
+  if (e.target.name !== 'hora' || !e.target.value || lembrete.situacao() !== 'ligado') return;
+  const h = e.target.value, r = await lembrete.mudarHora(h);
+  avisa(r.erro ?? `Lembrete mudou para as ${h}`);
+});
 const FORMULARIOS = {
   async publicar(d, f) { const r = await publicar(d, f.dataset.id); return r.erro ? r : { rota: '#/feed', aviso: f.dataset.id ? 'Publicação atualizada' : 'Publicado' }; },
   async entrar(d) { const r = await conta.entrar(d.email.trim(), d.senha); return r.erro ? r : { rota: '#/hoje', aviso: 'Você entrou' }; },
   async criar(d) { const r = await conta.criar(d.email.trim(), d.senha); return r.erro ? r : r.confirmar ? { html: telaConfirme(d.email.trim()) } : { rota: '#/hoje', aviso: 'Conta criada' }; },
   async senha(d) { const r = await conta.pedirSenha(d.email.trim()); return r.erro ? r : { html: telaLinkEnviado(d.email.trim()) }; },
   async 'nova-senha'(d) { const r = await conta.trocarSenha(d.senha); return r.erro ? r : { rota: '#/hoje', aviso: 'Senha alterada' }; },
-  async excluir() { const r = await conta.excluir(); return r.erro ? r : { rota: '#/hoje', aviso: 'Conta excluída' }; },
+  async excluir() { const r = await conta.excluir(); if (!r.erro) await lembrete.desligar(); return r.erro ? r : { rota: '#/hoje', aviso: 'Conta excluída' }; },
 };
 main.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -209,5 +229,5 @@ if (conta.voltaDeEmail) {
   const r = await conta.iniciar();
   history.replaceState(null, '', location.pathname + (r?.rota ?? '#/hoje'));
   if (r?.aviso) avisa(r.aviso);
-} else conta.iniciar();
+} else conta.iniciar().then(() => lembrete.conferir()).catch((e) => console.warn('Lembrete:', e));
 desenha({ novaPagina: true });

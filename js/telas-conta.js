@@ -1,6 +1,7 @@
 import { atual } from './conta.js';
 import { ic } from './icones.js';
 import { esc } from './telas.js';
+import * as lembrete from './lembrete.js';
 
 const campoEmail = (valor = '') => `<label class="campo"><span>E-mail</span><input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required value="${esc(valor)}"></label>`;
 const campoSenha = (rotulo, auto, dica = '') => `<div class="campo"><label for="senha">${rotulo}</label>
@@ -26,6 +27,19 @@ export function telaConta(qual) {
     <p class="troca"><a href="#/conta/senha">Esqueci a senha</a></p><p class="troca">Ainda não tem conta? <a href="#/conta/criar">Criar conta</a></p>`);
 }
 
+function telaLembrete() {
+  const s = lembrete.situacao();
+  const horario = `<label class="campo"><span>Horário</span><input type="time" name="hora" value="${lembrete.hora()}" required></label>`;
+  const corpo = {
+    instalar: '<p>No iPhone e no iPad, o lembrete funciona com o app instalado. No Safari, toque em Compartilhar e em “Adicionar à Tela de Início”. Depois abra o app por lá e volte aqui.</p>',
+    semapoio: '<p>Este navegador não recebe notificações. Tente pelo Chrome, Edge ou Safari atualizado.</p>',
+    bloqueado: '<p>As notificações deste app estão bloqueadas. Libere nos ajustes do aparelho ou do navegador e abra o app de novo.</p>',
+    desligado: `<p>Uma notificação por dia com as leituras. Se você já tiver lido, ela não aparece.</p>${horario}<button class="botao" type="button" data-lembrete="ligar">Ligar lembrete</button>`,
+    ligado: `<p>Ligado neste aparelho, de 4 de janeiro a 31 de dezembro. Nos dias em que você já tiver lido, ele não aparece.</p>${horario}<div class="acoes"><button class="botao claro" type="button" data-lembrete="testar">Enviar um teste</button><button class="texto" type="button" data-lembrete="desligar">Desligar</button></div>`,
+  }[s];
+  return `<section class="lembrete"><h2>Lembrete diário</h2>${corpo}</section>`;
+}
+
 const SITUACAO = {
   sincronizado: ['Tudo sincronizado', 'Seu progresso está igual em todos os aparelhos em que você entrar.'],
   sincronizando: ['Sincronizando', 'Enviando e buscando suas marcações.'],
@@ -39,7 +53,8 @@ function telaMinhaConta(c, excluindo) {
     `<form data-form="excluir">${erro}<div class="acoes"><button class="botao perigo" type="submit">Excluir minha conta</button><a class="botao claro" href="#/conta">Manter a conta</a></div></form>`);
   return quadro('Sua conta', esc(c.email), `<div class="sincronia ${c.situacao}"><p><strong>${t}</strong> ${d}${n && c.situacao !== 'sincronizando' ? ` ${n === 1 ? 'Falta enviar 1 marcação.' : `Faltam enviar ${n} marcações.`}` : ''}</p>
       ${c.situacao === 'erro' || c.situacao === 'semconexao' ? '<button class="botao claro" type="button" data-sincronizar>Tentar agora</button>' : ''}</div>
-    <div class="acoes"><button class="botao" type="button" data-sair>Sair</button><a class="botao claro" href="#/conta/nova-senha">Trocar senha</a></div>
+    ${telaLembrete()}
+    <div class="acoes"><button class="botao claro" type="button" data-sair>Sair</button><a class="botao claro" href="#/conta/nova-senha">Trocar senha</a></div>
     <p class="troca"><a href="#/conta/excluir">Excluir minha conta</a></p>`);
 }
 export const telaConfirme = (email) => quadro('Confirme seu e-mail', `Enviamos uma mensagem para ${esc(email)}. Toque no link dela para ativar a conta.`,

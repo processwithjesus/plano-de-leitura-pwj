@@ -1,8 +1,8 @@
 // Funciona sem internet: o app e a Bíblia inteira ficam guardados no aparelho.
 // Ao mudar arquivos em data/, fonts/ ou img/, aumente FIXOS para baixar tudo de novo.
-const APP = 'pwj-app-v6', FIXOS = 'pwj-fixos-v1';
-const CASCA = ['./', 'css/app.css', 'js/app.js', 'js/dados.js', 'js/progresso.js', 'js/telas.js', 'js/icones.js', 'js/config.js', 'js/conta.js', 'js/feed.js', 'js/marcacoes.js', 'js/versos.js', 'js/telas-conta.js', 'js/vendor/supabase.js', 'manifest.webmanifest'];
-const ESSENCIAIS = ['data/plano.json', 'fonts/d-din-400.woff2', 'fonts/d-din-700.woff2', 'fonts/d-din-400italic.woff2', 'img/logo-pwj-claro.png', 'img/favicon-64.png', 'img/app-192.png'];
+const APP = 'pwj-app-v7', FIXOS = 'pwj-fixos-v1';
+const CASCA = ['./', 'css/app.css', 'js/app.js', 'js/dados.js', 'js/progresso.js', 'js/telas.js', 'js/icones.js', 'js/config.js', 'js/conta.js', 'js/feed.js', 'js/marcacoes.js', 'js/versos.js', 'js/lembrete.js', 'js/telas-conta.js', 'js/vendor/supabase.js', 'manifest.webmanifest'];
+const ESSENCIAIS = ['data/plano.json', 'fonts/d-din-400.woff2', 'fonts/d-din-700.woff2', 'fonts/d-din-400italic.woff2', 'img/logo-pwj-claro.png', 'img/favicon-64.png', 'img/app-192.png', 'img/icone-claro.png'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   await (await caches.open(APP)).addAll(CASCA.map((u) => new Request(u, { cache: 'reload' })));
@@ -32,5 +32,30 @@ self.addEventListener('fetch', (e) => {
     // Código: rede primeiro, com até 3 s de espera antes de usar a cópia guardada.
     const espera = new Promise((ok) => setTimeout(async () => { const g = await guardado(); if (g) ok(g); }, 3000));
     try { return await Promise.race([rede, espera]); } catch { return (await guardado()) ?? (await c.match('./')) ?? Response.error(); }
+  })());
+});
+
+/* Lembrete diário: a notificação chega vazia e o texto é montado aqui, com o plano guardado no aparelho */
+async function lembrar() {
+  let corpo = 'Abra o app para ver as leituras.', titulo = 'Sua leitura de hoje';
+  try {
+    const { livros, dias } = await ((await (await caches.open(FIXOS)).match('data/plano.json')) ?? (await fetch('data/plano.json'))).json();
+    const d = new Date(), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const dia = dias.find((x) => x.d === iso), nome = ([id, r]) => { const l = livros.find((x) => x.id === id); return l.v.length === 1 ? l.nome : `${l.nome} ${r}`; };
+    if (dia) corpo = dia.l.map(nome).join(', ').replace(/, ([^,]*)$/, ' e $1');
+    else if (iso < dias[0].d) { titulo = 'Lembrete funcionando'; corpo = 'O plano começa em 4 de janeiro. Você vai receber as leituras do dia por aqui.'; }
+    else { titulo = 'Plano de Leitura PWJ'; corpo = 'O plano de 2027 terminou.'; }
+  } catch {}
+  await self.registration.showNotification(titulo, { body: corpo, icon: 'img/app-192.png', badge: 'img/icone-claro.png', tag: 'leitura', lang: 'pt-BR' });
+}
+self.addEventListener('push', (e) => e.waitUntil(lembrar()));
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const url = new URL('./#/hoje', self.registration.scope).href;
+    const aberta = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((c) => c.url.startsWith(self.registration.scope));
+    if (!aberta) return self.clients.openWindow(url);
+    await aberta.focus();
+    return aberta.navigate(url).catch(() => {});
   })());
 });

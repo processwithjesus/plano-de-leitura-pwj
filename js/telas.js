@@ -6,6 +6,7 @@ import { lida, quantas, completo, resumo, livrosCompletos, capituloLido, parada 
 import { CORES, lista as marcados } from './marcacoes.js';
 import { ic } from './icones.js';
 import { ativa as temContas } from './conta.js';
+import { convidar, situacao as situacaoLembrete } from './lembrete.js';
 
 const num = (n) => n.toLocaleString('pt-BR');
 const pl = (n, um, varios) => `${num(n)} ${n === 1 ? um : varios}`;
@@ -77,6 +78,7 @@ export function telaDia(d) {
       <span class="ir">Ver progresso ${ic.seta}</span>
     </a>
     ${r.atrasados.length ? `<div class="aviso"><h2>${r.atrasados.length === 1 ? 'Um dia ficou' : `${num(r.atrasados.length)} dias ficaram`} para trás</h2><p>Continue no de hoje e siga junto com o grupo. O resto pode esperar um dia mais calmo.</p><a href="#/dia/${r.atrasados[0]}">Abrir ${dataLonga(r.atrasados[0])}</a></div>` : ''}
+    ${convidar() ? `<div class="convite"><h2>Quer um lembrete para ler?</h2><p>${situacaoLembrete() === 'instalar' ? 'Instale o app na Tela de Início e escolha o melhor horário.' : 'Uma notificação por dia, no horário que você escolher.'}</p><div class="acoes"><a class="botao" href="#/conta">Escolher horário</a><button class="texto" type="button" data-adiar>Agora não</button></div></div>` : ''}
     <div class="balao marrom">
       <h2>Para conversar em ${MESES[mesDe(d)]}</h2>
       <p class="pergunta">${mes.conversa}</p>
@@ -234,7 +236,7 @@ export const telaSobre = () => `<section class="painel sobre"><h1>Os processos n
     <div><h2>Perdeu um dia?</h2><p>Continue no de hoje e siga junto com o grupo. O que ficou para trás pode esperar um dia mais calmo.</p>
       <dl><dt>Semana difícil</dt><dd>Leia só a terceira leitura do dia, a do Novo Testamento.</dd><dt>Muito tempo parado</dt><dd>Volte no próximo dia 1º. Cada mês abre com um resumo do que vai ser lido.</dd><dt>Começando no meio do ano</dt><dd>Entre no dia de hoje. Os meses anteriores podem ficar para o próximo ano.</dd></dl></div>
   </div>
-  ${temContas ? `<div class="creditos"><h2>Seus dados</h2><p>Guardamos seu e-mail, sua senha em formato cifrado, as leituras marcadas, com data e hora, e seus marca-textos e reflexões, para manter seus aparelhos iguais. Outros leitores não veem nada disso; quem administra o app tem acesso técnico ao banco de dados, inclusive ao que você escreve. Você pode excluir a conta e tudo o que guardou quando quiser, em <a href="#/conta">Sua conta</a>.</p></div>` : ''}
+  ${temContas ? `<div class="creditos"><h2>Seus dados</h2><p>Guardamos seu e-mail, sua senha em formato cifrado, as leituras marcadas, com data e hora, e seus marca-textos e reflexões, para manter seus aparelhos iguais. Outros leitores não veem nada disso; quem administra o app tem acesso técnico ao banco de dados, inclusive ao que você escreve. Se você ligar o lembrete, guardamos também o horário, o fuso e o endereço de notificação do aparelho. Você pode excluir a conta e tudo o que guardou quando quiser, em <a href="#/conta">Sua conta</a>.</p></div>` : ''}
   <div class="creditos"><h2>Créditos</h2><p>Todas as Escrituras em português citadas são da Bíblia Livre (BLIVRE), Copyright © Diego Santos, Mario Sérgio e Marco Teles, <a href="http://sites.google.com/site/biblialivre/" target="_blank" rel="noopener">sites.google.com/site/biblialivre</a>, fevereiro de 2018. Licença <a href="https://creativecommons.org/licenses/by/3.0/br/" target="_blank" rel="noopener">Creative Commons Atribuição 3.0 Brasil</a>. Neste aplicativo, o texto foi convertido de formato, com espaços corrigidos depois da pontuação.</p>
   <p>Plano de leitura baseado no Plano de Leitura Bíblica 2027 da Zion Church, zionchurch.org.br. Datas de 4 a 16 de janeiro adaptadas pelo PWJ.</p></div></section>`;
 
