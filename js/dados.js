@@ -30,6 +30,8 @@ export function nomeLeitura([id, r]) {
   if (id === 'sl' && !/^\d+–\d+$/.test(r)) return `Salmo ${ref}`;
   return `${l.nome} ${ref}`;
 }
+/** "lc/5/27" vira "Lucas 5:27" */
+export const refVerso = (v) => { const [id, c, n] = v.split('/'); return `${id === 'sl' ? 'Salmo' : livro[id].nome} ${c}:${n}`; };
 export const dataLonga = (iso) => { const d = paraData(iso); return `${SEMANA[d.getDay()]}, ${d.getDate() === 1 ? '1º' : d.getDate()} de ${MESES[d.getMonth()]}`; };
 
 const cache = {};

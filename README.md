@@ -10,7 +10,7 @@ No Mac, dê dois cliques em `abrir-no-mac.command`. Em outros sistemas: `python3
 
 Com `js/config.js` vazio, o app funciona sem login. Para ligar as contas:
 
-1. No projeto do Supabase, rode `supabase/banco.sql` e depois `supabase/feed.sql` no SQL Editor. Para liberar quem publica no Feed, use `supabase/adicionar-na-equipe.sql`.
+1. No projeto do Supabase, rode `supabase/banco.sql`, `supabase/feed.sql` e `supabase/marcacoes.sql`, nesta ordem, no SQL Editor. Para liberar quem publica no Feed, use `supabase/adicionar-na-equipe.sql`.
 2. Em Authentication > URL Configuration, ponha o endereço do site em **Site URL** e em **Redirect URLs**.
 3. Copie a URL do projeto e a chave **publishable** (Settings > API Keys) para `js/config.js`. A chave **secret** nunca entra neste repositório.
 4. Configure um SMTP próprio em Authentication. O e-mail embutido só envia para a equipe do projeto.

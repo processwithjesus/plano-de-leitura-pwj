@@ -5,6 +5,8 @@ export const ic = {
   volta: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   antes: svg('<path d="M14.5 6l-6 6 6 6"/>'),
   depois: svg('<path d="M9.5 6l6 6-6 6"/>'),
+  fechar: svg('<path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/>'),
+  lapis: svg('<path d="M4 20l1-4.500L15.800 4.700a2.100 2.100 0 0 1 3 0l.5.5a2.100 2.100 0 0 1 0 3L8.500 19 4 20zM13.500 7l3.500 3.500"/>'),
   hoje: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8 12.3l2.7 2.7L16 9.3"/>'),
   plano: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="4.5"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/>'),
   biblia: svg('<path d="M12 6.8C10 5.2 7 4.6 3.5 4.8v13.6c3.5-.2 6.500.4 8.500 2 2-1.600 5-2.200 8.500-2V4.800C17 4.600 14 5.200 12 6.800zM12 6.800v13.600"/>'),

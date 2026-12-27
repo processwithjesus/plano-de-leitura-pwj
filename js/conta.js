@@ -1,6 +1,7 @@
 // Login e sincronização com o Supabase.
 import { SUPABASE_URL, SUPABASE_CHAVE } from './config.js';
 import * as p from './progresso.js';
+import * as mk from './marcacoes.js';
 
 export const ativa = !!(SUPABASE_URL && SUPABASE_CHAVE);
 const SESSAO = 'pwj.sessao', CONTA = 'pwj.conta';
@@ -16,7 +17,8 @@ let expirada = false, saindo = false, situacao = 'sincronizado';
 const ouvintes = new Set();
 const avisa = () => ouvintes.forEach((f) => f());
 export const aoMudarConta = (f) => ouvintes.add(f);
-export const atual = () => conta && { ...conta, expirada, situacao, pendentes: p.pendentes().length };
+const faltam = () => p.pendentes().length + mk.pendentes().length;
+export const atual = () => conta && { ...conta, expirada, situacao, pendentes: faltam() };
 
 /* Cliente: só é carregado quando alguém entra ou já está em uma conta */
 let cliente;
@@ -44,7 +46,8 @@ function assume(u) {
   conta = { id: u.id, email: u.email };
   expirada = false;
   localStorage.setItem(CONTA, JSON.stringify(conta));
-  if (nova) p.usarConta(u.id);
+  if (nova) { p.usarConta(u.id); mk.usarConta(u.id); }
+  navigator.storage?.persist?.().catch(() => {}); // pede ao navegador para não limpar o login e as marcações
   avisa();
   sincronizar();
 }
@@ -111,7 +114,7 @@ export const trocarSenha = (senha) => tenta((c) => c.auth.updateUser({ password:
 export async function sair() {
   await sincronizar();
   saindo = true;
-  const apagar = p.pendentes().length === 0;
+  const apagar = faltam() === 0;
   try { await (await sb()).auth.signOut({ scope: 'local' }); } catch {}
   esquece(apagar);
 }
@@ -126,7 +129,7 @@ export async function excluir() {
 function esquece(apagar) {
   localStorage.removeItem(SESSAO); localStorage.removeItem(CONTA); localStorage.removeItem('pwj.feed');
   conta = null; expirada = false; saindo = false;
-  p.sairDaConta({ apagar });
+  p.sairDaConta({ apagar }); mk.sairDaConta({ apagar });
   avisa();
 }
 
@@ -138,6 +141,36 @@ export function sincronizar() {
   rodando = ciclo().finally(() => { rodando = null; if (denovo) { denovo = false; return sincronizar(); } });
   return rodando;
 }
+const TABELAS = [
+  { nome: 'progresso', loja: p, chave: ['dia', 'leitura'], colunas: 'lida_em', linha: (m) => ({ dia: m.dia, leitura: m.leitura, lida_em: m.lida ? new Date(m.lida).toISOString() : null }) },
+  { nome: 'marcacoes', loja: mk, chave: ['livro', 'capitulo', 'versiculo', 'tipo'], colunas: 'valor', linha: (m) => ({ livro: m.livro, capitulo: m.capitulo, versiculo: m.versiculo, tipo: m.tipo, valor: m.valor }) },
+];
+/** Devolve false se a pessoa trocou de conta no meio do caminho. */
+async function sincronizaTabela(c, { nome, loja, chave, colunas, linha }, id, ainda) {
+  const fila = loja.pendentes();
+  for (let i = 0; i < fila.length; i += 500) {
+    const lote = fila.slice(i, i + 500);
+    const { error } = await c.from(nome).upsert(lote.map((m) => ({ usuario: id, ...linha(m), alterado_em: new Date(m.alterado).toISOString() })), { onConflict: ['usuario', ...chave].join() });
+    if (error) throw error;
+    if (!ainda()) return false;
+    loja.enviadas(lote);
+  }
+  // Volta 10 s no tempo para não perder um envio que terminou junto com a última busca
+  const desde = loja.cursor() && new Date(Date.parse(loja.cursor()) - 10000).toISOString();
+  const recebidas = [];
+  for (let de = 0; ; de += 1000) {
+    let q = c.from(nome).select([...chave, colunas, 'alterado_em', 'sincronizado_em'].join()).range(de, de + 999);
+    for (const k of chave) q = q.order(k);
+    if (desde) q = q.gte('sincronizado_em', desde);
+    const { data, error } = await q;
+    if (error) throw error;
+    recebidas.push(...data);
+    if (data.length < 1000) break;
+  }
+  if (!ainda()) return false;
+  loja.receber(recebidas);
+  return true;
+}
 async function ciclo() {
   const id = conta.id, ainda = () => conta?.id === id;
   const marca = (s) => { if (ainda() && situacao !== s) { situacao = s; avisa(); } };
@@ -146,29 +179,12 @@ async function ciclo() {
     const c = await sb();
     const { data: { session } } = await c.auth.getSession();
     if (!session) throw new TypeError('Failed to fetch'); // sem internet para renovar a sessão, ou sessão encerrada
-    const fila = p.pendentes();
-    for (let i = 0; i < fila.length; i += 500) {
-      const lote = fila.slice(i, i + 500);
-      const { error } = await c.from('progresso').upsert(lote.map((m) => ({
-        usuario: id, dia: m.dia, leitura: m.leitura, lida_em: m.lida ? new Date(m.lida).toISOString() : null, alterado_em: new Date(m.alterado).toISOString(),
-      })), { onConflict: 'usuario,dia,leitura' });
-      if (error) throw error;
-      if (!ainda()) return;
-      p.enviadas(lote);
+    for (const t of TABELAS) {
+      try { if (!(await sincronizaTabela(c, t, id, ainda))) return; } catch (e) {
+        // Marcações ainda não criadas no banco: o progresso continua sincronizando
+        if (t.loja === mk && ['PGRST205', '42P01'].includes(e.code)) console.warn('Falta rodar supabase/marcacoes.sql'); else throw e;
+      }
     }
-    // Volta 10 s no tempo para não perder um envio que terminou junto com a última busca
-    const desde = p.cursor() && new Date(Date.parse(p.cursor()) - 10000).toISOString();
-    const recebidas = [];
-    for (let de = 0; ; de += 1000) {
-      let q = c.from('progresso').select('dia,leitura,lida_em,alterado_em,sincronizado_em').order('dia').order('leitura').range(de, de + 999);
-      if (desde) q = q.gte('sincronizado_em', desde);
-      const { data, error } = await q;
-      if (error) throw error;
-      recebidas.push(...data);
-      if (data.length < 1000) break;
-    }
-    if (!ainda()) return;
-    p.receber(recebidas);
     marca('sincronizado');
   } catch (e) {
     const rede = !navigator.onLine || /fetch|network|load failed/i.test(e.message ?? '');
@@ -178,9 +194,9 @@ async function ciclo() {
 }
 if (ativa) {
   let espera;
-  p.aoMudar(() => { if (conta && p.pendentes().length) { clearTimeout(espera); espera = setTimeout(sincronizar, 800); } });
+  for (const loja of [p, mk]) loja.aoMudar(() => { if (conta && loja.pendentes().length) { clearTimeout(espera); espera = setTimeout(sincronizar, 800); } });
   addEventListener('online', sincronizar);
-  document.addEventListener('visibilitychange', () => { if (conta && (!document.hidden || p.pendentes().length)) sincronizar(); });
+  document.addEventListener('visibilitychange', () => { if (conta && (!document.hidden || faltam())) sincronizar(); });
   // Entrou ou saiu em outra aba
   addEventListener('storage', (e) => {
     if (e.key !== CONTA) return;

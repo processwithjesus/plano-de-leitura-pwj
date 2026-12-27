@@ -35,7 +35,7 @@ const SITUACAO = {
 function telaMinhaConta(c, excluindo) {
   const [t, d] = SITUACAO[c.situacao];
   const n = c.pendentes;
-  if (excluindo) return quadro('Excluir a conta?', `Isso apaga ${esc(c.email)} e todo o progresso guardado, em todos os aparelhos. Não dá para desfazer.`,
+  if (excluindo) return quadro('Excluir a conta?', `Isso apaga ${esc(c.email)} e todo o progresso, os marca-textos e as reflexões, em todos os aparelhos. Não dá para desfazer.`,
     `<form data-form="excluir">${erro}<div class="acoes"><button class="botao perigo" type="submit">Excluir minha conta</button><a class="botao claro" href="#/conta">Manter a conta</a></div></form>`);
   return quadro('Sua conta', esc(c.email), `<div class="sincronia ${c.situacao}"><p><strong>${t}</strong> ${d}${n && c.situacao !== 'sincronizando' ? ` ${n === 1 ? 'Falta enviar 1 marcação.' : `Faltam enviar ${n} marcações.`}` : ''}</p>
       ${c.situacao === 'erro' || c.situacao === 'semconexao' ? '<button class="botao claro" type="button" data-sincronizar>Tentar agora</button>' : ''}</div>
@@ -43,6 +43,6 @@ function telaMinhaConta(c, excluindo) {
     <p class="troca"><a href="#/conta/excluir">Excluir minha conta</a></p>`);
 }
 export const telaConfirme = (email) => quadro('Confirme seu e-mail', `Enviamos uma mensagem para ${esc(email)}. Toque no link dela para ativar a conta.`,
-  '<p>Não chegou? Procure no spam. Se você já tinha uma conta com esse e-mail, entre com sua senha.</p><p class="troca"><a href="#/conta/entrar">Ir para o login</a></p>');
+  '<p>Não chegou? Procure no spam e marque como “Não é spam”. Se você já tinha uma conta com esse e-mail, entre com sua senha.</p><p class="troca"><a href="#/conta/entrar">Ir para o login</a></p>');
 export const telaLinkEnviado = (email) => quadro('Olhe seu e-mail', `Se existir uma conta com ${esc(email)}, o link para trocar a senha chega em alguns minutos.`,
-  '<p class="troca"><a href="#/conta/entrar">Voltar para o login</a></p>');
+  '<p>Não chegou? Procure no spam e marque como “Não é spam”. Se pedir outro, use só o link mais recente.</p><p class="troca"><a href="#/conta/entrar">Voltar para o login</a></p>');

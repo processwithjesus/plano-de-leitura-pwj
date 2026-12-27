@@ -1,8 +1,9 @@
 import {
   livros, livro, meses, dias, indiceDia, TOTAL_CAPITULOS, MESES, SEM, SEMANA, PRIMEIRO, ULTIMO,
-  hoje, diaAtual, somaDias, diasEntre, paraData, nomeLeitura, dataLonga, carregaLivro,
+  hoje, diaAtual, somaDias, diasEntre, paraData, nomeLeitura, dataLonga, carregaLivro, refVerso,
 } from './dados.js';
-import { lida, quantas, completo, resumo, livrosCompletos, capituloLido } from './progresso.js';
+import { lida, quantas, completo, resumo, livrosCompletos, capituloLido, parada } from './progresso.js';
+import { CORES, lista as marcados } from './marcacoes.js';
 import { ic } from './icones.js';
 import { ativa as temContas } from './conta.js';
 
@@ -45,9 +46,10 @@ export function telaDia(d) {
   if (h < PRIMEIRO && d === PRIMEIRO) { const f = diasEntre(h, PRIMEIRO); apoio = `O plano começa ${f === 1 ? 'amanhã' : `em ${f} dias`}. Se quiser, pode ir na frente.`; }
   if (h > ULTIMO && d === ULTIMO) apoio = 'O plano de 2027 terminou. Você ainda pode completar os dias que faltam.';
 
-  const seguinte = dias[i + 1]?.d;
+  const seguinte = dias[i + 1]?.d, parou = parada();
   const acao = n === 3
     ? `<div class="fim"><p><strong>Dia completo.</strong> ${d === ULTIMO ? 'Você chegou ao último dia do plano.' : d < h ? 'Um a menos para trás.' : 'Volte amanhã.'}</p>${d !== h && d < h && r.atrasados.length ? `<a class="botao claro" href="#/dia/${r.atrasados[0]}">Próximo dia pendente ${ic.seta}</a>` : seguinte ? `<a class="botao claro" href="#/dia/${seguinte}">Ver ${dataLonga(seguinte).split(',')[0]} ${ic.seta}</a>` : ''}</div>`
+    : parou?.d === d ? `<a class="botao" href="#/ler/${d}/${parou.i}">Continuar em ${refVerso(parou.v)} ${ic.seta}</a>`
     : `<a class="botao" href="#/ler/${d}/${proxima}">${n ? 'Continuar' : 'Começar'} por ${nomeLeitura(dia.l[proxima])} ${ic.seta}</a>`;
 
   return `<div class="dupla">
@@ -63,6 +65,7 @@ export function telaDia(d) {
           : `<li><a class="diazinho ${s}${x === h ? ' ehoje' : ''}" href="#/dia/${x}" ${x === d ? 'aria-current="date"' : ''} aria-label="${dataLonga(x)}, ${SITUACAO[s]}"><small>${nome}</small><b>${num}</b><i style="--n:${quantas(x)}"></i></a></li>`; }).join('')}</ol>
       ${navega(somaDias(d, 7), ic.depois, 'Próxima semana')}
     </nav>
+    ${parou && parou.d !== d && d === diaAtual() ? `<a class="retomar" href="#/ler/${parou.d}/${parou.i}"><span>Você parou em <strong>${refVerso(parou.v)}</strong>, leitura de ${dataLonga(parou.d).split(', ')[1]}</span><em>Continuar ${ic.seta}</em></a>` : ''}
     <ul class="leituras">${dia.l.map((l, k) => `<li class="${lida(d, k) ? 'lida' : ''}">${check(d, k, nomeLeitura(l))}<a href="#/ler/${d}/${k}"><span>${nomeLeitura(l)}</span><em>${lida(d, k) ? 'Reler' : 'Ler'} ${ic.seta}</em></a></li>`).join('')}</ul>
     ${acao}
   </section>
@@ -156,6 +159,7 @@ export function telaBiblia() {
   const r = resumo();
   const lista = (nt) => livros.filter((l) => l.nt === nt).map((l) => `<li><a class="${r.porLivro[l.id].fracao >= 1 ? 'cheio' : ''}" href="#/biblia/${l.id}"><span>${l.nome}</span><small>${l.v.length}</small></a></li>`).join('');
   return `<section class="painel"><h1>Bíblia</h1><p class="apoio">Bíblia Livre, completa e disponível sem internet.</p>
+    <a class="retomar" href="#/marcados"><span><strong>Marcações e reflexões</strong></span><em>${marcados().length ? pl(marcados().length, 'versículo', 'versículos') : 'Ver'} ${ic.seta}</em></a>
     <h2>Antigo Testamento</h2><ul class="estante simples">${lista(false)}</ul>
     <h2>Novo Testamento</h2><ul class="estante simples">${lista(true)}</ul></section>`;
 }
@@ -176,11 +180,12 @@ const texto = (s) => esc(s)
 
 const versos = (l, cap, c, de, ate) => `<article><h2>${l.id === 'sl' ? 'Salmo' : l.nome} ${c}${de > 1 || ate < cap.v.length ? `<small>versículos ${de} a ${ate}</small>` : ''}</h2>
   ${cap.t && de === 1 ? `<p class="titulo-salmo">${texto(cap.t)}</p>` : ''}
-  ${cap.v.slice(de - 1, ate).map((v, k) => `<p class="v"><sup>${de + k}</sup>${texto(v)}</p>`).join('')}</article>`;
+  ${cap.v.slice(de - 1, ate).map((v, k) => `<p class="v" data-v="${l.id}/${c}/${de + k}"><button class="num" type="button">${de + k}</button><span class="tx">${texto(v)}</span></p>`).join('')}</article>`;
 
 const moldura = (voltar, rotulo, corpo, fim) => `<section class="painel leitor">
   <div class="leitor-topo"><a class="voltar" href="${voltar}">${ic.volta} ${rotulo}</a>
     <div class="tamanho" role="group" aria-label="Tamanho do texto"><button type="button" data-tam="-1" aria-label="Diminuir texto">A</button><button type="button" data-tam="1" aria-label="Aumentar texto">A</button></div></div>
+  <p class="dica-verso" hidden>Toque em um versículo para marcar com cor ou escrever uma reflexão.</p>
   <div class="escritura">${corpo}</div><div class="leitor-fim">${fim}</div></section>`;
 
 export async function telaLer(d, k) {
@@ -207,6 +212,19 @@ export async function telaCapitulo(id, c) {
   return moldura(`#/biblia/${id}`, l.nome, versos(l, b[c - 1], c, 1, l.v[c - 1]), elo(ant, 'claro', ic.volta + ' ', '') + elo(seg, '', '', ' ' + ic.seta));
 }
 
+/* ---------- Marcações e reflexões ---------- */
+export async function telaMarcados(filtro = 'tudo') {
+  const todos = marcados(), itens = todos.filter((x) => filtro === 'tudo' || (filtro === 'reflexoes' ? x.nota : x.cor === filtro));
+  const textos = {};
+  await Promise.all([...new Set(itens.map((x) => x.v.split('/')[0]))].map(async (id) => { try { textos[id] = await carregaLivro(id); } catch {} }));
+  const aba = (k, nome, cor = '') => `<a href="#/marcados/${k}" ${k === filtro ? 'aria-current="page"' : ''}>${cor ? `<i data-cor="${cor}"></i>` : ''}${nome}</a>`;
+  return `<section class="painel"><a class="voltar" href="#/biblia">${ic.volta} Bíblia</a><h1>Marcações e reflexões</h1>
+    ${todos.length ? `<nav class="abas filtros" aria-label="Filtrar">${aba('tudo', 'Tudo')}${aba('reflexoes', 'Com reflexão')}${Object.entries(CORES).map(([k, n]) => aba(k, n, k)).join('')}</nav>` : ''}
+    ${itens.length ? `<ul class="marcados">${itens.map((x) => { const [id, c, n] = x.v.split('/'), v = textos[id]?.[c - 1]?.v[n - 1];
+      return `<li><a href="#/biblia/${x.v}"><strong>${refVerso(x.v)}</strong>${v ? `<p ${x.cor ? `data-cor="${x.cor}"` : ''}><span class="tx">${esc(v.replace(/⟪.*?⟫/g, '').replace(/[⟦⟧]/g, ''))}</span></p>` : ''}</a>${x.nota ? `<p class="minha-nota">${esc(x.nota).replace(/\n/g, '<br>')}</p>` : ''}</li>`; }).join('')}</ul>`
+      : `<div class="vazio"><h2>${todos.length ? 'Nada com este filtro' : 'Nenhuma marcação ainda'}</h2><p>Abra uma leitura e toque em um versículo para marcar com cor ou escrever o que entendeu.</p></div>`}</section>`;
+}
+
 /* ---------- Sobre ---------- */
 export const telaSobre = () => `<section class="painel sobre"><h1>Os processos não precisam ser vividos sozinhos</h1>
   <p class="apoio">De 4 de janeiro a 31 de dezembro, a gente vai ler a Bíblia inteira. Um pouco por dia, todo mundo no mesmo trecho.</p>
@@ -216,7 +234,7 @@ export const telaSobre = () => `<section class="painel sobre"><h1>Os processos n
     <div><h2>Perdeu um dia?</h2><p>Continue no de hoje e siga junto com o grupo. O que ficou para trás pode esperar um dia mais calmo.</p>
       <dl><dt>Semana difícil</dt><dd>Leia só a terceira leitura do dia, a do Novo Testamento.</dd><dt>Muito tempo parado</dt><dd>Volte no próximo dia 1º. Cada mês abre com um resumo do que vai ser lido.</dd><dt>Começando no meio do ano</dt><dd>Entre no dia de hoje. Os meses anteriores podem ficar para o próximo ano.</dd></dl></div>
   </div>
-  ${temContas ? `<div class="creditos"><h2>Seus dados</h2><p>Guardamos seu e-mail, sua senha em formato cifrado e as leituras marcadas, com data e hora, para manter seus aparelhos iguais. Outros leitores não veem seu progresso; quem administra o app tem acesso técnico ao banco de dados. Você pode excluir a conta e o progresso quando quiser, em <a href="#/conta">Sua conta</a>.</p></div>` : ''}
+  ${temContas ? `<div class="creditos"><h2>Seus dados</h2><p>Guardamos seu e-mail, sua senha em formato cifrado, as leituras marcadas, com data e hora, e seus marca-textos e reflexões, para manter seus aparelhos iguais. Outros leitores não veem nada disso; quem administra o app tem acesso técnico ao banco de dados, inclusive ao que você escreve. Você pode excluir a conta e tudo o que guardou quando quiser, em <a href="#/conta">Sua conta</a>.</p></div>` : ''}
   <div class="creditos"><h2>Créditos</h2><p>Todas as Escrituras em português citadas são da Bíblia Livre (BLIVRE), Copyright © Diego Santos, Mario Sérgio e Marco Teles, <a href="http://sites.google.com/site/biblialivre/" target="_blank" rel="noopener">sites.google.com/site/biblialivre</a>, fevereiro de 2018. Licença <a href="https://creativecommons.org/licenses/by/3.0/br/" target="_blank" rel="noopener">Creative Commons Atribuição 3.0 Brasil</a>. Neste aplicativo, o texto foi convertido de formato, com espaços corrigidos depois da pontuação.</p>
   <p>Plano de leitura baseado no Plano de Leitura Bíblica 2027 da Zion Church, zionchurch.org.br. Datas de 4 a 16 de janeiro adaptadas pelo PWJ.</p></div></section>`;
 

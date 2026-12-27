@@ -1,5 +1,7 @@
 import { hoje, diaAtual } from './dados.js';
-import { marcar, marcarDia, lida, completo, aoMudar } from './progresso.js';
+import { marcar, marcarDia, lida, completo, aoMudar, parada, guardarParada } from './progresso.js';
+import * as mk from './marcacoes.js';
+import * as versos from './versos.js';
 import * as t from './telas.js';
 import * as conta from './conta.js';
 import { telaFeed, publicar, excluirPost, carregarMais } from './feed.js';
@@ -15,7 +17,7 @@ $('.menu').innerHTML = MENU.map(([k, n]) => `<a href="#/${k}" data-aba="${k}">${
 let vez = 0;
 async function tela() {
   const [a = 'hoje', b, c] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  const aba = { dia: 'hoje', ler: 'hoje' }[a] ?? a;
+  const aba = { dia: 'hoje', ler: 'hoje', marcados: 'biblia' }[a] ?? a;
   document.querySelectorAll('[data-aba]').forEach((x) => (x.dataset.aba === aba ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   const visitante = conta.ativa && !conta.atual();
   document.body.classList.toggle('visitante', visitante);
@@ -27,6 +29,7 @@ async function tela() {
       case 'plano': return t.telaPlano(b ? b - 1 : +diaAtual().slice(5, 7) - 1);
       case 'progresso': return t.telaProgresso();
       case 'biblia': return c ? await t.telaCapitulo(b, +c) : b ? t.telaLivro(b) : t.telaBiblia();
+      case 'marcados': return await t.telaMarcados(b);
       case 'ler': return await t.telaLer(b, +c);
       case 'feed': return conta.ativa ? await telaFeed(b, c) : t.telaPerdida();
       case 'sobre': return t.telaSobre();
@@ -35,6 +38,25 @@ async function tela() {
     }
   } catch (e) { console.error(e); return t.telaErro(); }
 }
+/* Onde parou: guarda o primeiro versículo visível da leitura do plano */
+let naTela = '';
+const leitura = () => { const [, a, d, i] = naTela.split('/'); return a === 'ler' ? { d, i: +i } : null; };
+function irAoVerso() {
+  const [, a, id, c, n] = naTela.split('/'), l = leitura(), p = l && parada();
+  const v = a === 'biblia' && n ? `${id}/${c}/${n}` : p && p.d === l.d && p.i === l.i ? p.v : null;
+  if (v) main.querySelector(`[data-v="${v}"]`)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+let rolou;
+function guardaLugar() {
+  clearTimeout(rolou);
+  const l = leitura();
+  if (!l || naTela !== location.hash || lida(l.d, l.i)) return;
+  const vs = [...main.querySelectorAll('[data-v]')], k = vs.findIndex((x) => x.getBoundingClientRect().bottom > 100), p = parada();
+  if (k > 0 || (k === 0 && p?.d === l.d && p.i === l.i)) guardarParada({ ...l, v: vs[k].dataset.v });
+}
+addEventListener('scroll', () => { clearTimeout(rolou); rolou = setTimeout(guardaLugar, 400); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) guardaLugar(); });
+
 let animar = null; // seletor do check que acabou de ser marcado
 let eraVisitante = null;
 async function desenha({ novaPagina = false } = {}) {
@@ -48,8 +70,11 @@ async function desenha({ novaPagina = false } = {}) {
   const chave = foco && (foco.dataset.ler ? `[data-ler="${foco.dataset.ler}"]` : `[data-dia="${foco.dataset.dia}"]`);
   const rolagem = $('.abas')?.scrollLeft;
   main.innerHTML = html;
+  naTela = location.hash;
+  versos.pinta();
   if (novaPagina) {
     scrollTo(0, 0);
+    irAoVerso();
     main.focus({ preventScroll: true });
     const titulo = main.querySelector('h1, article h2')?.firstChild?.textContent;
     document.title = `${titulo ? titulo + ' · ' : ''}Plano de Leitura PWJ`;
@@ -58,7 +83,7 @@ async function desenha({ novaPagina = false } = {}) {
   const abas = $('.abas'), atual = abas?.querySelector('[aria-current]');
   if (abas) abas.scrollLeft = novaPagina ? atual.offsetLeft - (abas.clientWidth - atual.offsetWidth) / 2 : rolagem;
 }
-addEventListener('hashchange', () => { notaEl.hidePopover?.(); desenha({ novaPagina: true }); });
+addEventListener('hashchange', () => { notaEl.hidePopover?.(); versos.fechar(); desenha({ novaPagina: true }); });
 
 /* Avisos */
 let relogio;
@@ -67,6 +92,9 @@ function avisa(msg) {
   clearTimeout(relogio); relogio = setTimeout(() => avisoEl.classList.remove('visivel'), 4000);
 }
 aoMudar((ok) => { if (!location.hash.startsWith('#/feed')) desenha(); if (!ok) avisa('Não foi possível salvar. Libere o armazenamento do navegador para este site.'); });
+
+versos.iniciar(avisa);
+mk.aoMudar((ok) => { if (location.hash.startsWith('#/marcados')) desenha(); else versos.pinta(); if (!ok) avisa('Não foi possível salvar. Libere o armazenamento do navegador para este site.'); });
 
 /* Ações */
 const alvo = (s) => { const [d, i] = s.split('/'); return [d, +i]; };

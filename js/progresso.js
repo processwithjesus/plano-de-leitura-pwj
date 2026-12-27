@@ -49,6 +49,14 @@ function mudar(d, i, sim) {
 export function marcar(d, i, sim) { mudar(d, i, sim); gravar(); }
 export function marcarDia(d, sim) { [0, 1, 2].forEach((i) => mudar(d, i, sim)); gravar(); }
 
+/* ---------- Onde a pessoa parou ---------- */
+const chaveParada = () => `pwj.parada.${dono}`;
+/** { d, i, v } da última leitura do plano que ficou aberta pela metade, ou null. */
+export function parada() {
+  try { const x = JSON.parse(localStorage.getItem(chaveParada())); return x && !lida(x.d, x.i) ? x : null; } catch { return null; }
+}
+export function guardarParada(x) { try { localStorage.setItem(chaveParada(), JSON.stringify(x)); } catch {} }
+
 /* ---------- Conta e sincronização ---------- */
 /** Passa a usar o progresso desta conta e leva junto o que foi marcado sem login. Devolve quantas marcas vieram. */
 export function usarConta(id) {
@@ -63,7 +71,7 @@ export function usarConta(id) {
 }
 /** Volta ao modo sem login. As marcas da conta só saem do aparelho se já foram enviadas. */
 export function sairDaConta({ apagar }) {
-  if (apagar) localStorage.removeItem(chave(dono));
+  if (apagar) { localStorage.removeItem(chave(dono)); localStorage.removeItem(chaveParada()); }
   dono = VISITANTE;
   estado = abrir(dono);
   ouvintes.forEach((f) => f(true));
