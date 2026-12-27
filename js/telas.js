@@ -14,6 +14,9 @@ const maiuscula = (s) => s[0].toUpperCase() + s.slice(1);
 const mesDe = (d) => paraData(d).getMonth();
 const barra = (f, rotulo) => `<div class="barra" role="progressbar" aria-label="${rotulo}" aria-valuenow="${Math.round(f * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${f ? Math.max(f * 100, 2.5) : 0}%"></span></div>`;
 
+// Cada uma das três leituras do dia tem a sua cor da PWJ em todas as telas
+const sigla = (l, k) => `<i class="sigla t${k}" aria-hidden="true">${livro[l[0]].sigla}</i>`;
+const nomeHtml = (l) => nomeLeitura(l).replace(/ (\S*\d\S*)$/, ' <b>$1</b>');
 const check = (d, i, nome) => `<button class="check" type="button" role="checkbox" aria-checked="${lida(d, i)}" data-ler="${d}/${i}" aria-label="${nome} lida">${ic.check}</button>`;
 const checkDia = (d) => {
   const n = quantas(d);
@@ -67,7 +70,7 @@ export function telaDia(d) {
       ${navega(somaDias(d, 7), ic.depois, 'Próxima semana')}
     </nav>
     ${parou && parou.d !== d && d === diaAtual() ? `<a class="retomar" href="#/ler/${parou.d}/${parou.i}"><span>Você parou em <strong>${refVerso(parou.v)}</strong>, leitura de ${dataLonga(parou.d).split(', ')[1]}</span><em>Continuar ${ic.seta}</em></a>` : ''}
-    <ul class="leituras">${dia.l.map((l, k) => `<li class="${lida(d, k) ? 'lida' : ''}">${check(d, k, nomeLeitura(l))}<a href="#/ler/${d}/${k}"><span>${nomeLeitura(l)}</span><em>${lida(d, k) ? 'Reler' : 'Ler'} ${ic.seta}</em></a></li>`).join('')}</ul>
+    <ul class="leituras">${dia.l.map((l, k) => `<li class="${lida(d, k) ? 'lida' : ''}">${check(d, k, nomeLeitura(l))}<a href="#/ler/${d}/${k}">${sigla(l, k)}<span>${nomeHtml(l)}</span><em>${lida(d, k) ? 'Reler' : 'Ler'} ${ic.seta}</em></a></li>`).join('')}</ul>
     ${acao}
   </section>
   <aside>
@@ -98,32 +101,47 @@ export function telaBoasVindas() {
       <div><p class="quando">${quando}</p>
       <div class="acoes"><a class="botao" href="#/conta/criar">Criar minha conta ${ic.seta}</a><a class="botao claro" href="#/conta/entrar">Já tenho conta</a></div>
       ${guardadas ? '<p class="junto-vai">O que você já marcou neste aparelho vai junto para a sua conta.</p>' : ''}</div></section>
-    <section class="painel"><h2>Como funciona</h2>
+    <div class="lado"><section class="painel"><h2>Como funciona</h2>
       <dl><dt>Três leituras por dia</dt><dd>Duas do Antigo Testamento e uma do Novo, com o texto aqui no app.</dd>
         <dt>Marque o que leu</dt><dd>Seu progresso fica igual no celular e no computador.</dd>
-        <dt>Perdeu um dia?</dt><dd>Continue no de hoje e siga junto com o grupo.</dd></dl>
-      <h2>${falta > 0 ? 'O primeiro dia' : 'A leitura de hoje'}</h2>
-      <ul class="amostra">${dia.l.map((l) => `<li>${nomeLeitura(l)}</li>`).join('')}</ul></section></div>`;
+        <dt>Perdeu um dia?</dt><dd>Continue no de hoje e siga junto com o grupo.</dd></dl></section>
+    <section class="painel amarelo"><h2>${falta > 0 ? 'O primeiro dia' : 'A leitura de hoje'}</h2>
+      <ul class="amostra">${dia.l.map((l, k) => `<li>${sigla(l, k)}<span>${nomeHtml(l)}</span></li>`).join('')}</ul></section></div></div>`;
 }
 
 /* ---------- Plano ---------- */
+function calendario(m) {
+  const h = hoje(), total = new Date(2027, m + 1, 0).getDate(), vazios = (new Date(2027, m, 1).getDay() + 6) % 7;
+  const semana = [...SEM.slice(1), SEM[0]];
+  return `<div class="calendario" role="group" aria-label="Calendário de ${MESES[m]}">
+    ${semana.map((x) => `<small aria-hidden="true">${x}</small>`).join('')}
+    ${[...Array(total)].map((_, i) => {
+      const d = `2027-${String(m + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`, pos = i ? '' : `style="grid-column:${vazios + 1}"`;
+      if (indiceDia[d] === undefined) return `<span ${pos}>${i + 1}</span>`;
+      const s = situacao(d);
+      return `<a class="${s}${d === h ? ' ehoje' : ''}" ${pos} href="#/dia/${d}" ${d === h ? 'aria-current="date"' : ''} aria-label="${dataLonga(d)}, ${SITUACAO[s]}">${i + 1}</a>`;
+    }).join('')}</div>
+    <ul class="legenda"><li class="completo">Completo</li><li class="parte">Em parte</li><li class="atras">Ficou para trás</li><li class="aler">A ler</li></ul>`;
+}
 export function telaPlano(m) {
   if (!meses[m]) return telaPerdida();
   const doMes = dias.filter((x) => mesDe(x.d) === m), info = meses[m], h = hoje();
   const prontos = doMes.filter((x) => completo(x.d)).length;
   return `<section class="painel">
-    <nav class="abas" aria-label="Meses">${MESES.map((x, i) => `<a href="#/plano/${i + 1}" ${i === m ? 'aria-current="page"' : ''}>${maiuscula(x)}</a>`).join('')}</nav>
+    <nav class="abas" aria-label="Meses">${MESES.map((x, i) => `<a href="#/plano/${i + 1}" ${i === m ? 'aria-current="page"' : ''} aria-label="${maiuscula(x)}">${maiuscula(x).slice(0, 3)}</a>`).join('')}</nav>
     <div class="mes">
       <div class="mes-resumo">
         <h1>${maiuscula(MESES[m])}</h1>
         <p class="apoio">${prontos ? `${prontos} de ${doMes.length} dias completos` : `${pl(doMes.length, 'dia', 'dias')} de leitura`}</p>
         ${barra(prontos / doMes.length, `Progresso de ${MESES[m]}`)}
-        <ul class="trilhas">${info.leituras.map((l) => `<li>${l}</li>`).join('')}</ul>
+        ${calendario(m)}
+        <h2>Leituras do mês</h2>
+        <ul class="trilhas">${info.leituras.map((l, k) => `<li><i class="t${k}"></i>${l}</li>`).join('')}</ul>
         ${info.nota ? `<p class="recado">${info.nota}</p>` : ''}
       </div>
       <ol class="tabela">${doMes.map((x) => `<li class="${x.d === h ? 'ehoje' : ''} ${completo(x.d) ? 'completo' : ''} ${paraData(x.d).getDay() === 0 ? 'domingo' : ''}">
         <a class="data" href="#/dia/${x.d}" aria-label="${dataLonga(x.d)}"><b>${paraData(x.d).getDate()}</b> ${SEM[paraData(x.d).getDay()]}</a>
-        ${x.l.map((l, k) => `<a class="ref ${lida(x.d, k) ? 'lida' : ''}" href="#/ler/${x.d}/${k}" aria-label="${nomeLeitura(l)}${lida(x.d, k) ? ', lida' : ''}"><span>${livro[l[0]].sigla}</span> ${l[1]}${lida(x.d, k) && !completo(x.d) ? ic.check : ''}</a>`).join('')}
+        ${x.l.map((l, k) => `<a class="ref ${lida(x.d, k) ? 'lida' : ''}" href="#/ler/${x.d}/${k}" aria-label="${nomeLeitura(l)}${lida(x.d, k) ? ', lida' : ''}"><span class="t${k}">${livro[l[0]].sigla}</span> ${l[1]}${lida(x.d, k) && !completo(x.d) ? ic.check : ''}</a>`).join('')}
         ${checkDia(x.d)}</li>`).join('')}</ol>
     </div></section>`;
 }
