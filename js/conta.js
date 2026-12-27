@@ -75,7 +75,7 @@ const MENSAGENS = {
   email_exists: 'Já existe uma conta com este e-mail. Entre com sua senha.',
   weak_password: 'Essa senha é fácil de adivinhar. Use uma mais longa, com letras e números.',
   same_password: 'Escolha uma senha diferente da atual.',
-  over_email_send_rate_limit: 'Muitos e-mails enviados agora há pouco. Tente de novo mais tarde.',
+  over_email_send_rate_limit: 'O app chegou ao limite de e-mails por hora. Tente de novo em uma hora.',
   over_request_rate_limit: 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
   email_address_invalid: 'Este e-mail não parece válido. Confira se digitou certo.',
   email_address_not_authorized: 'O envio de e-mails ainda não foi configurado. Fale com a equipe PWJ.',
@@ -86,6 +86,9 @@ const MENSAGENS = {
 function traduz(e) {
   if (!navigator.onLine || e.name === 'AuthRetryableFetchError' || /failed to fetch|networkerror|load failed/i.test(e.message)) return 'Sem conexão com o servidor. Verifique a internet e tente de novo.';
   console.warn('Conta:', e);
+  // Intervalo entre dois e-mails para a mesma pessoa: "...only request this after 42 seconds."
+  const s = e.message?.match(/after (\d+) seconds?/)?.[1];
+  if (s) return `Já enviamos um e-mail há pouco. Procure no spam ou peça outro em ${s} ${s === '1' ? 'segundo' : 'segundos'}.`;
   return MENSAGENS[e.code] ?? 'Algo deu errado. Tente de novo em alguns minutos.';
 }
 async function tenta(f) {
