@@ -4,7 +4,7 @@ import * as mk from './marcacoes.js';
 import * as versos from './versos.js';
 import * as t from './telas.js';
 import * as conta from './conta.js';
-import { telaFeed, publicar, excluirPost, carregarMais } from './feed.js';
+import { telaFeed, publicar, excluirPost, carregarMais, pintaGaleria, juntaFotos, mexeFoto } from './feed.js';
 import { telaConta, telaConfirme, telaLinkEnviado } from './telas-conta.js';
 import * as lembrete from './lembrete.js';
 import { ic } from './icones.js';
@@ -149,6 +149,24 @@ main.addEventListener('click', async (e) => {
     else { await carregarMais(); main.innerHTML = await telaFeed('lista'); }
   } catch { b.disabled = false; avisa('Sem conexão. Tente de novo.'); }
 });
+/* Imagens do Feed */
+main.addEventListener('scroll', (e) => { if (e.target.classList?.contains('fotos')) pintaGaleria(e.target); }, { capture: true, passive: true });
+main.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-passa],[data-ler-mais],[data-foto-tira],[data-foto-antes]');
+  if (!b) return;
+  if (b.dataset.passa) { const f = b.parentElement.querySelector('.fotos'); f.scrollBy({ left: f.clientWidth * b.dataset.passa, behavior: 'smooth' }); }
+  else if ('lerMais' in b.dataset) { b.parentElement.classList.remove('curta'); b.remove(); }
+  else if (!b.closest('form').hasAttribute('aria-busy')) main.querySelector('.miniaturas').innerHTML = mexeFoto(+(b.dataset.fotoTira ?? b.dataset.fotoAntes), 'fotoTira' in b.dataset);
+});
+main.addEventListener('change', async (e) => {
+  if (!('fotos' in e.target.dataset) || !e.target.files.length) return;
+  const f = e.target.form, botao = f.querySelector('[type=submit]'), lista = f.querySelector('.miniaturas');
+  botao.disabled = true; f.setAttribute('aria-busy', 'true');
+  const r = await juntaFotos(e.target.files);
+  if (!f.isConnected) return;
+  lista.innerHTML = r.html; botao.disabled = false; f.removeAttribute('aria-busy');
+  if (r.erro) avisa(r.erro);
+});
 /* Lembrete diário */
 main.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-lembrete],[data-adiar]');
@@ -168,7 +186,7 @@ main.addEventListener('change', async (e) => {
   avisa(r.erro ?? `Lembrete mudou para as ${h}`);
 });
 const FORMULARIOS = {
-  async publicar(d, f) { const r = await publicar(d, f.dataset.id); return r.erro ? r : { rota: '#/feed', aviso: f.dataset.id ? 'Publicação atualizada' : 'Publicado' }; },
+  async publicar(d, f) { const b = f.querySelector('[type=submit]'), nome = b.textContent; b.textContent = 'Publicando…'; const r = await publicar(d, f.dataset.id); b.textContent = nome; return r.erro ? r : { rota: '#/feed', aviso: f.dataset.id ? 'Publicação atualizada' : 'Publicado' }; },
   async entrar(d) { const r = await conta.entrar(d.email.trim(), d.senha); return r.erro ? r : { rota: '#/hoje', aviso: 'Você entrou' }; },
   async criar(d) { const r = await conta.criar(d.email.trim(), d.senha); return r.erro ? r : r.confirmar ? { html: telaConfirme(d.email.trim()) } : { rota: '#/hoje', aviso: 'Conta criada' }; },
   async senha(d) { const r = await conta.pedirSenha(d.email.trim()); return r.erro ? r : { html: telaLinkEnviado(d.email.trim()) }; },

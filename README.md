@@ -10,7 +10,7 @@ No Mac, dê dois cliques em `abrir-no-mac.command`. Em outros sistemas: `python3
 
 Com `js/config.js` vazio, o app funciona sem login. Para ligar as contas:
 
-1. No projeto do Supabase, rode `supabase/banco.sql`, `supabase/feed.sql` e `supabase/marcacoes.sql`, nesta ordem, no SQL Editor. Para liberar quem publica no Feed, use `supabase/adicionar-na-equipe.sql`.
+1. No projeto do Supabase, rode `supabase/banco.sql`, `supabase/feed.sql`, `supabase/feed-imagens.sql` e `supabase/marcacoes.sql`, nesta ordem, no SQL Editor. Para liberar quem publica no Feed, use `supabase/adicionar-na-equipe.sql`.
    Para o lembrete diário, publique a função `supabase/functions/lembretes/index.ts` em Edge Functions com o nome `lembretes` e depois rode `supabase/lembretes.sql`.
 2. Em Authentication > URL Configuration, ponha o endereço do site em **Site URL** e em **Redirect URLs**.
 3. Copie a URL do projeto e a chave **publishable** (Settings > API Keys) para `js/config.js`. A chave **secret** nunca entra neste repositório.

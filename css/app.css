@@ -150,19 +150,58 @@ a.diazinho:hover { background: var(--bege); }
 
 /* Feed */
 .coluna { max-width: 46rem; margin: 0 auto; }
-.post { padding: 2.25rem 0; border-top: 1.5px solid var(--linha); }
-.cabeca + .post { margin-top: 2.25rem; }
-.post h2 { font-size: 1.75rem; }
-.meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin: .75rem 0 1.25rem; color: var(--marrom-medio); }
-.tipo { padding: .2rem .85rem; border-radius: 99px; font-weight: 700; color: var(--tinta); background: var(--verde-suave); }
+.feed { display: grid; grid-template-columns: minmax(0, 32rem); justify-content: center; gap: var(--vao); }
+.feed > .painel { padding: 1.75rem; }
+.feed .recado { margin: 0; }
+.post { background: var(--papel); border-radius: var(--r-painel); overflow: hidden; padding-bottom: 1.5rem; }
+.post header { display: flex; align-items: center; gap: .75rem; padding: 1.1rem 1.25rem; }
+.post header p { flex: 1; min-width: 0; line-height: 1.25; }
+.post time { display: block; white-space: nowrap; font-size: 1rem; color: var(--marrom-medio); }
+.perfil { flex: none; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; background: var(--verde); }
+.perfil img { width: 1.6rem; height: 1.6rem; object-fit: contain; }
+.tipo { padding: .2rem .75rem; border-radius: 99px; font-size: 1rem; background: var(--verde-suave); }
 .tipo.devocional { background: var(--amarelo); }
 .tipo.aviso { background: var(--vermelho-suave); }
-.corpo { font-size: 1.25rem; line-height: 1.55; overflow-wrap: anywhere; }
-.corpo p + p { margin-top: 1em; }
-.fonte { margin-top: 1rem; font-style: italic; color: var(--marrom-medio); }
-.post .acoes { margin-top: 1.5rem; }
+.galeria { position: relative; }
+.fotos { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; background: var(--claro); }
+.fotos::-webkit-scrollbar { display: none; }
+.fotos img { flex: none; width: 100%; height: 100%; object-fit: contain; scroll-snap-align: center; scroll-snap-stop: always; }
+.fotos:focus-visible { outline: 3px solid var(--tinta); outline-offset: -3px; }
+.passa { position: absolute; top: calc(50% - 1.75rem); width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 50%; background: #fffffff0; transition: background .18s; }
+.passa[hidden] { display: none; }
+.passa:hover { background: var(--bege); }
+.passa.antes { left: .75rem; } .passa.depois { right: .75rem; }
+.pontos { display: flex; justify-content: center; gap: .35rem; padding-top: .8rem; }
+.pontos i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--linha); transition: background .18s; }
+.pontos .aqui { background: var(--verde); }
+.post .cartaz { border-radius: 0; margin: 0; }
+.cartaz { display: grid; place-items: center; min-height: 15rem; padding: 2rem 1.75rem; background: var(--verde); font-size: 2.125rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.cartaz.devocional { background: var(--amarelo); }
+.cartaz.aviso { background: var(--vermelho-suave); }
+.legenda-post { padding: 1.1rem 1.25rem 0; }
+.legenda-post h2 { font-size: 1.25rem; margin-bottom: .35rem; }
+.corpo { line-height: 1.5; overflow-wrap: anywhere; }
+.corpo p + p { margin-top: .85em; }
+.curta .corpo { max-height: 15em; overflow: hidden; mask-image: linear-gradient(#000 70%, transparent); }
+.galeria + .curta .corpo { max-height: 6em; }
+.legenda-post .texto { min-height: 2.75rem; margin-left: -.5rem; }
+.fonte { margin-top: .75rem; font-style: italic; color: var(--marrom-medio); }
+.post .acoes { padding: 1.1rem 1.25rem 0; }
 .post .botao { min-height: 2.75rem; padding: .5rem 1.25rem; }
 .vazio { margin-top: 2.5rem; padding: 2rem; border-radius: 2rem; background: var(--claro); }
+.miniaturas { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .5rem; width: 100%; }
+.miniaturas li { position: relative; aspect-ratio: 4 / 5; border-radius: 1.25rem; overflow: hidden; background: var(--claro); }
+.miniaturas img { width: 100%; height: 100%; object-fit: cover; }
+.miniaturas button { position: absolute; top: .3rem; right: .3rem; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 50%; background: #fffffff0; }
+.miniaturas [data-foto-antes] { right: auto; left: .3rem; }
+.miniaturas .escolher, .miniaturas .escolher span { display: grid; place-items: center; }
+.miniaturas .escolher { height: 100%; align-content: center; gap: .3rem; cursor: pointer; border: 2px dashed var(--contorno); border-radius: inherit; }
+.miniaturas .escolher:hover { background: var(--bege); }
+.miniaturas .escolher span { padding: 0; background: none; }
+.miniaturas .escolher svg { width: 2rem; height: 2rem; }
+.miniaturas .escolher:focus-within { outline: 3px solid var(--verde); outline-offset: -4px; }
+.imagens small { font-size: 1rem; color: var(--marrom-medio); }
+form[aria-busy] .miniaturas { opacity: .5; }
 .mais { width: 100%; }
 
 /* Lembrete */
@@ -413,6 +452,8 @@ dt { font-weight: 700; margin-top: 1.25rem; }
   .leitor-fim { justify-content: center; }
   #reflexao { margin-top: calc(.75rem + env(safe-area-inset-top)); padding: 1.25rem; }
   .colunas { grid-template-columns: 1fr; }
+  .post { border-radius: 1.75rem; }
+  .cartaz { min-height: 13rem; font-size: 1.75rem; }
   #aviso { bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 23rem) {
