@@ -15,11 +15,14 @@ async function busca(de = 0) {
     c.rpc('sou_da_equipe'),
   ]);
   if (lista.error) throw lista.error;
+  // Sem as contagens, o Feed abre do mesmo jeito, só que sem o coração.
+  const curtidas = lista.data.length ? await c.rpc('contar_curtidas', { p_ids: lista.data.map((x) => x.id) }) : {};
+  if (curtidas.data) for (const x of lista.data) { const y = curtidas.data.find((k) => k.publicacao === x.id); x.curtidas = y?.total ?? 0; x.curti = x.curtiNoBanco = y?.minha ?? false; }
   equipe = souEquipe.data === true;
   dono = atual()?.id;
   temMais = lista.data.length === POR_VEZ;
   posts = de ? [...posts, ...lista.data.filter((x) => !posts.some((y) => y.id === x.id))] : lista.data;
-  try { localStorage.setItem(COPIA, JSON.stringify(posts.slice(0, POR_VEZ))); } catch {}
+  try { localStorage.setItem(COPIA, JSON.stringify(posts.slice(0, POR_VEZ).map(({ enviando, ...x }) => x))); } catch {}
 }
 export const carregarMais = () => busca(posts.length);
 
@@ -48,15 +51,50 @@ export function pintaGaleria(fotos) {
   g.querySelectorAll('.pontos i').forEach((p, k) => p.classList.toggle('aqui', k === i));
   g.querySelector('.antes').hidden = i === 0; g.querySelector('.depois').hidden = i === n - 1;
 }
+const coracao = (x) => `<button class="curtir" type="button" data-curtir="${x.id}" aria-pressed="${x.curti}" aria-label="Curtir">${ic.coracao}</button><span>${x.curtidas ? `${x.curtidas.toLocaleString('pt-BR')} ${x.curtidas === 1 ? 'curtida' : 'curtidas'}` : 'Seja a primeira pessoa a curtir'}</span>`;
 const post = (x, i) => {
   const foto = x.imagens?.length > 0, longo = x.texto.length > (foto ? 180 : 420) || x.texto.split('\n').length > (foto ? 4 : 9);
   return `<article class="post"><header><span class="perfil"><img src="img/icone-claro.png" alt="" width="26" height="26"></span>
     <p><b>pwj.esus</b><time datetime="${x.criado_em}">${quando(x.criado_em)}</time></p><span class="tipo ${x.tipo}">${x.tipo === 'dica' ? 'Dica' : TIPOS[x.tipo]}</span></header>
   ${foto ? galeria(x, i === 0) : x.titulo ? `<h2 class="cartaz ${x.tipo}">${esc(x.titulo)}</h2>` : ''}
+  ${Number.isInteger(x.curtidas) ? `<div class="curtidas">${coracao(x)}</div>` : ''}
   ${x.texto || x.fonte || (foto && x.titulo) ? `<div class="legenda-post ${longo ? 'curta' : ''}">${foto && x.titulo ? `<h2>${esc(x.titulo)}</h2>` : ''}
     ${x.texto ? `<div class="corpo">${paragrafos(x.texto)}</div>` : ''}${longo ? '<button class="texto" type="button" data-ler-mais>Ler mais</button>' : ''}${x.fonte ? `<p class="fonte">${esc(x.fonte)}</p>` : ''}</div>` : ''}
   ${equipe ? `<div class="acoes"><a class="botao claro" href="#/feed/editar/${x.id}">Editar</a><button class="botao claro" type="button" data-excluir-post="${x.id}">Excluir</button></div>` : ''}</article>`;
 };
+
+/* Curtidas: a tela muda na hora; vários toques seguidos viram um envio de cada vez */
+function pintaCurtida(x) {
+  const el = document.querySelector(`[data-curtir="${x.id}"]`)?.parentElement;
+  if (!el) return;
+  const novo = document.createElement('template');
+  novo.innerHTML = coracao(x);
+  el.firstElementChild.setAttribute('aria-pressed', x.curti);
+  el.lastElementChild.replaceWith(novo.content.lastElementChild);
+}
+const muda = (x, sim) => { if (x.curti === sim) return; x.curti = sim; x.curtidas += sim ? 1 : -1; pintaCurtida(x); };
+export async function curtir(id, sim) {
+  const x = posts?.find((y) => y.id === +id);
+  if (!x || !Number.isInteger(x.curtidas)) return {};
+  muda(x, sim ?? !x.curti);
+  if (x.enviando) return {};
+  x.enviando = true;
+  try {
+    while (x.curti !== x.curtiNoBanco) {
+      const querer = x.curti, t = (await banco()).from('curtidas');
+      const { error } = await (querer ? t.insert({ publicacao: x.id }) : t.delete().eq('publicacao', x.id));
+      if (error && error.code !== '23505') throw error; // 23505: já estava curtida, por outro aparelho
+      x.curtiNoBanco = querer;
+    }
+    return {};
+  } catch (e) {
+    muda(x, x.curtiNoBanco);
+    return { erro: e.code === '23503' ? 'Esta publicação foi excluída.' : 'Sem conexão. A curtida não foi salva.' };
+  } finally {
+    x.enviando = false;
+    try { localStorage.setItem(COPIA, JSON.stringify(posts.slice(0, POR_VEZ).map(({ enviando, ...x }) => x))); } catch {}
+  }
+}
 
 export async function telaFeed(acao, id) {
   if (dono !== atual()?.id) { posts = null; equipe = false; }

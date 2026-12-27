@@ -178,6 +178,19 @@ a.diazinho:hover { background: var(--bege); }
 .cartaz { display: grid; place-items: center; min-height: 15rem; padding: 2rem 1.75rem; background: var(--verde); font-size: 2.125rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .cartaz.devocional { background: var(--amarelo); }
 .cartaz.aviso { background: var(--vermelho-suave); }
+.curtidas { display: flex; align-items: center; gap: .15rem; padding: .5rem 1.25rem 0 .7rem; }
+.curtidas + .legenda-post { padding-top: .35rem; }
+.curtir { flex: none; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; transition: background .18s; }
+.curtir:hover { background: var(--claro); }
+.curtir svg { width: 1.75rem; height: 1.75rem; transition: transform .35s var(--sai); }
+.curtir:active svg { transform: scale(.85); }
+.curtir[aria-pressed=true] { color: var(--vermelho); }
+.curtir[aria-pressed=true] svg { fill: currentColor; }
+.fotos, .cartaz { touch-action: manipulation; }
+.cartaz { position: relative; }
+.estouro { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #fff; animation: estoura .8s var(--sai) both; }
+.estouro svg { width: 6.5rem; height: 6.5rem; fill: var(--vermelho); stroke-width: 1.25; }
+@keyframes estoura { 0% { opacity: 0; transform: scale(.4); } 25%, 65% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.1); } }
 .legenda-post { padding: 1.1rem 1.25rem 0; }
 .legenda-post h2 { font-size: 1.25rem; margin-bottom: .35rem; }
 .corpo { line-height: 1.5; overflow-wrap: anywhere; }

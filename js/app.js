@@ -4,7 +4,7 @@ import * as mk from './marcacoes.js';
 import * as versos from './versos.js';
 import * as t from './telas.js';
 import * as conta from './conta.js';
-import { telaFeed, publicar, excluirPost, carregarMais, pintaGaleria, juntaFotos, mexeFoto } from './feed.js';
+import { telaFeed, publicar, excluirPost, carregarMais, pintaGaleria, juntaFotos, mexeFoto, curtir } from './feed.js';
 import { telaConta, telaConfirme, telaLinkEnviado } from './telas-conta.js';
 import * as lembrete from './lembrete.js';
 import { ic } from './icones.js';
@@ -148,6 +148,24 @@ main.addEventListener('click', async (e) => {
     if (b.dataset.excluirPost) { const r = await excluirPost(b.dataset.excluirPost); avisa(r.erro ?? 'Publicação excluída'); await desenha(); }
     else { await carregarMais(); main.innerHTML = await telaFeed('lista'); }
   } catch { b.disabled = false; avisa('Sem conexão. Tente de novo.'); }
+});
+/* Curtidas: no coração ou com dois toques na imagem, que só curtem */
+let toque = {};
+main.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-curtir]'), foto = e.target.closest('.fotos, .cartaz');
+  let r;
+  if (b) r = await curtir(b.dataset.curtir);
+  else if (foto) {
+    const dois = toque.foto === foto && e.timeStamp - toque.em < 350;
+    toque = dois ? {} : { foto, em: e.timeStamp };
+    const alvoCurtir = dois && foto.closest('.post')?.querySelector('[data-curtir]');
+    if (!alvoCurtir) return;
+    const palco = foto.classList.contains('fotos') ? foto.parentElement : foto, c = document.createElement('span');
+    c.className = 'estouro'; c.setAttribute('aria-hidden', 'true'); c.innerHTML = ic.coracao;
+    palco.append(c); setTimeout(() => c.remove(), 800);
+    r = await curtir(alvoCurtir.dataset.curtir, true);
+  }
+  if (r?.erro) avisa(r.erro);
 });
 /* Imagens do Feed */
 main.addEventListener('scroll', (e) => { if (e.target.classList?.contains('fotos')) pintaGaleria(e.target); }, { capture: true, passive: true });
