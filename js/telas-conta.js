@@ -1,0 +1,48 @@
+import { atual } from './conta.js';
+import { ic } from './icones.js';
+import { esc } from './telas.js';
+
+const campoEmail = (valor = '') => `<label class="campo"><span>E-mail</span><input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" required value="${esc(valor)}"></label>`;
+const campoSenha = (rotulo, auto, dica = '') => `<div class="campo"><label for="senha">${rotulo}</label>
+  <div class="senha"><input id="senha" name="senha" type="password" autocomplete="${auto}" ${auto === 'new-password' ? 'minlength="8"' : ''} required ${dica ? 'aria-describedby="dica"' : ''}><button type="button" data-olho aria-pressed="false">Mostrar</button></div>
+  ${dica ? `<small id="dica">${dica}</small>` : ''}</div>`;
+const erro = '<p class="erro" role="alert" hidden></p>';
+const botao = (texto) => `<button class="botao" type="submit">${texto} ${ic.seta}</button>`;
+const quadro = (titulo, apoio, corpo) => `<section class="painel"><div class="conta"><h1>${titulo}</h1>${apoio ? `<p class="apoio">${apoio}</p>` : ''}${corpo}</div></section>`;
+
+export function telaConta(qual) {
+  const c = atual();
+  if (qual === 'nova-senha' && c) return quadro('Escolha uma nova senha', `Para a conta ${esc(c.email)}.`,
+    `<form data-form="nova-senha">${campoSenha('Nova senha', 'new-password', 'Pelo menos 8 caracteres.')}${erro}${botao('Salvar senha')}</form>`);
+  if (c && !c.expirada) return telaMinhaConta(c, qual === 'excluir');
+  if (qual === 'senha') return quadro('Esqueci a senha', 'Enviamos um link para você escolher outra.',
+    `<form data-form="senha">${campoEmail(c?.email)}${erro}${botao('Enviar link')}</form><p class="troca"><a href="#/conta/entrar">Voltar para o login</a></p>`);
+  if (qual === 'criar') return quadro('Criar conta', 'Seu progresso guardado e igual no celular e no computador.',
+    `<form data-form="criar">${campoEmail()}${campoSenha('Senha', 'new-password', 'Pelo menos 8 caracteres.')}
+      <label class="aceite"><input type="checkbox" name="aceite" required><span>Concordo que o app guarde meu <span class="junto">e-mail</span> e as leituras que eu marcar. <a href="#/sobre">Como usamos seus dados</a></span></label>
+      ${erro}${botao('Criar conta')}</form><p class="troca">Já tem conta? <a href="#/conta/entrar">Entrar</a></p>`);
+  return quadro('Entrar', c?.expirada ? 'Sua sessão terminou. Entre de novo para continuar sincronizando; nada do que você marcou se perdeu.' : 'Continue a leitura de onde parou, em qualquer aparelho.',
+    `<form data-form="entrar">${campoEmail(c?.email)}${campoSenha('Senha', 'current-password')}${erro}${botao('Entrar')}</form>
+    <p class="troca"><a href="#/conta/senha">Esqueci a senha</a></p><p class="troca">Ainda não tem conta? <a href="#/conta/criar">Criar conta</a></p>`);
+}
+
+const SITUACAO = {
+  sincronizado: ['Tudo sincronizado', 'Seu progresso está igual em todos os aparelhos em que você entrar.'],
+  sincronizando: ['Sincronizando', 'Enviando e buscando suas marcações.'],
+  semconexao: ['Sem conexão', 'Pode continuar lendo e marcando. O app envia quando a internet voltar.'],
+  erro: ['Não foi possível sincronizar', 'Suas marcações estão guardadas neste aparelho. Tente de novo daqui a pouco.'],
+};
+function telaMinhaConta(c, excluindo) {
+  const [t, d] = SITUACAO[c.situacao];
+  const n = c.pendentes;
+  if (excluindo) return quadro('Excluir a conta?', `Isso apaga ${esc(c.email)} e todo o progresso guardado, em todos os aparelhos. Não dá para desfazer.`,
+    `<form data-form="excluir">${erro}<div class="acoes"><button class="botao perigo" type="submit">Excluir minha conta</button><a class="botao claro" href="#/conta">Manter a conta</a></div></form>`);
+  return quadro('Sua conta', esc(c.email), `<div class="sincronia ${c.situacao}"><p><strong>${t}</strong> ${d}${n && c.situacao !== 'sincronizando' ? ` ${n === 1 ? 'Falta enviar 1 marcação.' : `Faltam enviar ${n} marcações.`}` : ''}</p>
+      ${c.situacao === 'erro' || c.situacao === 'semconexao' ? '<button class="botao claro" type="button" data-sincronizar>Tentar agora</button>' : ''}</div>
+    <div class="acoes"><button class="botao" type="button" data-sair>Sair</button><a class="botao claro" href="#/conta/nova-senha">Trocar senha</a></div>
+    <p class="troca"><a href="#/conta/excluir">Excluir minha conta</a></p>`);
+}
+export const telaConfirme = (email) => quadro('Confirme seu e-mail', `Enviamos uma mensagem para ${esc(email)}. Toque no link dela para ativar a conta.`,
+  '<p>Não chegou? Procure no spam. Se você já tinha uma conta com esse e-mail, entre com sua senha.</p><p class="troca"><a href="#/conta/entrar">Ir para o login</a></p>');
+export const telaLinkEnviado = (email) => quadro('Olhe seu e-mail', `Se existir uma conta com ${esc(email)}, o link para trocar a senha chega em alguns minutos.`,
+  '<p class="troca"><a href="#/conta/entrar">Voltar para o login</a></p>');

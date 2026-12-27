@@ -1,0 +1,185 @@
+import { hoje, diaAtual } from './dados.js';
+import { marcar, marcarDia, lida, completo, aoMudar } from './progresso.js';
+import * as t from './telas.js';
+import * as conta from './conta.js';
+import { telaFeed, publicar, excluirPost, carregarMais } from './feed.js';
+import { telaConta, telaConfirme, telaLinkEnviado } from './telas-conta.js';
+import { ic } from './icones.js';
+
+const $ = (s) => document.querySelector(s);
+const main = $('#conteudo'), notaEl = $('#nota'), avisoEl = $('#aviso');
+const MENU = [['hoje', 'Hoje'], ['plano', 'Plano'], ['biblia', 'Bíblia'], ['feed', 'Feed'], ['progresso', 'Progresso']];
+$('.menu').innerHTML = MENU.map(([k, n]) => `<a href="#/${k}" data-aba="${k}">${ic[k]}<span>${n}</span></a>`).join('');
+
+/* Rotas */
+let vez = 0;
+async function tela() {
+  const [a = 'hoje', b, c] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const aba = { dia: 'hoje', ler: 'hoje' }[a] ?? a;
+  document.querySelectorAll('[data-aba]').forEach((x) => (x.dataset.aba === aba ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
+  const visitante = conta.ativa && !conta.atual();
+  document.body.classList.toggle('visitante', visitante);
+  try {
+    if (visitante && a !== 'conta' && a !== 'sobre') return t.telaBoasVindas();
+    switch (a) {
+      case 'hoje': return t.telaDia(diaAtual());
+      case 'dia': return t.telaDia(b);
+      case 'plano': return t.telaPlano(b ? b - 1 : +diaAtual().slice(5, 7) - 1);
+      case 'progresso': return t.telaProgresso();
+      case 'biblia': return c ? await t.telaCapitulo(b, +c) : b ? t.telaLivro(b) : t.telaBiblia();
+      case 'ler': return await t.telaLer(b, +c);
+      case 'feed': return conta.ativa ? await telaFeed(b, c) : t.telaPerdida();
+      case 'sobre': return t.telaSobre();
+      case 'conta': return conta.ativa ? telaConta(b) : t.telaPerdida();
+      default: return t.telaPerdida();
+    }
+  } catch (e) { console.error(e); return t.telaErro(); }
+}
+let animar = null; // seletor do check que acabou de ser marcado
+let eraVisitante = null;
+async function desenha({ novaPagina = false } = {}) {
+  if (!novaPagina && main.querySelector('form')) return; // não apaga o que a pessoa está digitando
+  const minha = ++vez, html = await tela();
+  if (minha !== vez) return;
+  const visitante = document.body.classList.contains('visitante');
+  if (eraVisitante !== null && eraVisitante !== visitante) novaPagina = true; // entrou ou saiu: começa do topo
+  eraVisitante = visitante;
+  const foco = document.activeElement?.closest?.('[data-ler],[data-dia]');
+  const chave = foco && (foco.dataset.ler ? `[data-ler="${foco.dataset.ler}"]` : `[data-dia="${foco.dataset.dia}"]`);
+  const rolagem = $('.abas')?.scrollLeft;
+  main.innerHTML = html;
+  if (novaPagina) {
+    scrollTo(0, 0);
+    main.focus({ preventScroll: true });
+    const titulo = main.querySelector('h1, article h2')?.firstChild?.textContent;
+    document.title = `${titulo ? titulo + ' · ' : ''}Plano de Leitura PWJ`;
+  } else if (chave) main.querySelector(chave)?.focus({ preventScroll: true });
+  if (animar) { main.querySelector(animar)?.classList.add('agora'); animar = null; }
+  const abas = $('.abas'), atual = abas?.querySelector('[aria-current]');
+  if (abas) abas.scrollLeft = novaPagina ? atual.offsetLeft - (abas.clientWidth - atual.offsetWidth) / 2 : rolagem;
+}
+addEventListener('hashchange', () => { notaEl.hidePopover?.(); desenha({ novaPagina: true }); });
+
+/* Avisos */
+let relogio;
+function avisa(msg) {
+  avisoEl.textContent = msg; avisoEl.classList.add('visivel');
+  clearTimeout(relogio); relogio = setTimeout(() => avisoEl.classList.remove('visivel'), 4000);
+}
+aoMudar((ok) => { if (!location.hash.startsWith('#/feed')) desenha(); if (!ok) avisa('Não foi possível salvar. Libere o armazenamento do navegador para este site.'); });
+
+/* Ações */
+const alvo = (s) => { const [d, i] = s.split('/'); return [d, +i]; };
+main.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.ler) {
+    const [d, i] = alvo(b.dataset.ler), sim = !lida(d, i);
+    if (sim) animar = `[data-ler="${b.dataset.ler}"]`;
+    marcar(d, i, sim);
+  } else if (b.dataset.dia) {
+    const sim = !completo(b.dataset.dia);
+    if (sim) animar = `[data-dia="${b.dataset.dia}"]`;
+    marcarDia(b.dataset.dia, sim);
+  } else if (b.dataset.concluir) {
+    const [d, i] = alvo(b.dataset.concluir);
+    const destino = b.dataset.destino;
+    marcar(d, i, true);
+    location.hash = destino;
+  } else if (b.dataset.nota) {
+    notaEl.textContent = b.dataset.nota;
+    notaEl.showPopover();
+    const r = b.getBoundingClientRect(), n = notaEl.getBoundingClientRect();
+    notaEl.style.left = `${Math.max(12, Math.min(r.left + r.width / 2 - n.width / 2, innerWidth - n.width - 12))}px`;
+    notaEl.style.top = `${r.top - n.height - 8 < 12 ? r.bottom + 8 : r.top - n.height - 8}px`;
+  } else if (b.dataset.tam) tamanho(tam + +b.dataset.tam);
+  else if ('recarregar' in b.dataset) desenha();
+});
+main.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-olho],[data-sair],[data-sincronizar]');
+  if (!b) return;
+  if ('olho' in b.dataset) {
+    const campo = $('#senha'), ver = campo.type === 'password';
+    campo.type = ver ? 'text' : 'password'; b.textContent = ver ? 'Ocultar' : 'Mostrar'; b.setAttribute('aria-pressed', ver);
+  } else if ('sincronizar' in b.dataset) conta.sincronizar();
+  else {
+    b.disabled = true;
+    await conta.sair();
+    location.hash = '#/hoje';
+    avisa('Você saiu da conta');
+  }
+});
+main.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-excluir-post],[data-mais-posts]');
+  if (!b) return;
+  if (b.dataset.excluirPost && !b.classList.contains('perigo')) { b.classList.add('perigo'); b.textContent = 'Excluir para todos?'; return; }
+  b.disabled = true;
+  try {
+    if (b.dataset.excluirPost) { const r = await excluirPost(b.dataset.excluirPost); avisa(r.erro ?? 'Publicação excluída'); await desenha(); }
+    else { await carregarMais(); main.innerHTML = await telaFeed('lista'); }
+  } catch { b.disabled = false; avisa('Sem conexão. Tente de novo.'); }
+});
+const FORMULARIOS = {
+  async publicar(d, f) { const r = await publicar(d, f.dataset.id); return r.erro ? r : { rota: '#/feed', aviso: f.dataset.id ? 'Publicação atualizada' : 'Publicado' }; },
+  async entrar(d) { const r = await conta.entrar(d.email.trim(), d.senha); return r.erro ? r : { rota: '#/hoje', aviso: 'Você entrou' }; },
+  async criar(d) { const r = await conta.criar(d.email.trim(), d.senha); return r.erro ? r : r.confirmar ? { html: telaConfirme(d.email.trim()) } : { rota: '#/hoje', aviso: 'Conta criada' }; },
+  async senha(d) { const r = await conta.pedirSenha(d.email.trim()); return r.erro ? r : { html: telaLinkEnviado(d.email.trim()) }; },
+  async 'nova-senha'(d) { const r = await conta.trocarSenha(d.senha); return r.erro ? r : { rota: '#/hoje', aviso: 'Senha alterada' }; },
+  async excluir() { const r = await conta.excluir(); return r.erro ? r : { rota: '#/hoje', aviso: 'Conta excluída' }; },
+};
+main.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, botao = f.querySelector('[type=submit]'), msg = f.querySelector('.erro');
+  if (botao.disabled) return;
+  botao.disabled = true; f.setAttribute('aria-busy', 'true'); msg.hidden = true;
+  const r = await FORMULARIOS[f.dataset.form](Object.fromEntries(new FormData(f)), f);
+  if (!f.isConnected) return;
+  if (r.erro) { botao.disabled = false; f.removeAttribute('aria-busy'); msg.textContent = r.erro; msg.hidden = false; return; }
+  if (r.html) { main.innerHTML = r.html; scrollTo(0, 0); main.focus({ preventScroll: true }); return; }
+  if (r.aviso) avisa(r.aviso);
+  location.hash = r.rota;
+});
+addEventListener('scroll', () => { if (notaEl.matches(':popover-open')) notaEl.hidePopover(); }, { passive: true });
+
+/* Tamanho do texto */
+const TAMANHOS = [17, 19, 21, 24, 28, 32];
+let tam = 2;
+function tamanho(n) {
+  tam = Math.max(0, Math.min(TAMANHOS.length - 1, n));
+  document.documentElement.style.setProperty('--escritura', `${TAMANHOS[tam] / 16}rem`);
+  try { localStorage.setItem('pwj.texto', tam); } catch {}
+}
+try { tamanho(+(localStorage.getItem('pwj.texto') ?? 2)); } catch { tamanho(2); }
+
+/* Virada do dia com o app aberto */
+let ultimo = hoje();
+const virou = () => { if (hoje() !== ultimo) { ultimo = hoje(); desenha(); } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) virou(); });
+setInterval(virou, 60000);
+
+/* Instalação */
+const instalar = $('.instalar');
+let convite;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); convite = e; instalar.hidden = false; });
+addEventListener('appinstalled', () => { instalar.hidden = true; avisa('Aplicativo instalado'); });
+instalar.addEventListener('click', async () => { convite?.prompt(); await convite?.userChoice; convite = null; instalar.hidden = true; });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Sem modo offline:', e));
+
+/* Conta */
+const contaLink = $('.conta-link');
+function pintaConta() {
+  const c = conta.atual();
+  contaLink.hidden = !conta.ativa;
+  contaLink.classList.toggle('dentro', !!c && !c.expirada);
+  contaLink.textContent = c && !c.expirada ? c.email[0].toUpperCase() : 'Entrar';
+  contaLink.setAttribute('aria-label', c && !c.expirada ? `Sua conta, ${c.email}` : 'Entrar na conta');
+}
+conta.aoMudarConta(() => { pintaConta(); if (!location.hash.startsWith('#/feed') || !conta.atual()) desenha(); });
+pintaConta();
+
+if (conta.voltaDeEmail) {
+  const r = await conta.iniciar();
+  history.replaceState(null, '', location.pathname + (r?.rota ?? '#/hoje'));
+  if (r?.aviso) avisa(r.aviso);
+} else conta.iniciar();
+desenha({ novaPagina: true });
