@@ -8,10 +8,13 @@ import { telaFeed, publicar, excluirPost, carregarMais, pintaGaleria, juntaFotos
 import { telaConta, telaConfirme, telaLinkEnviado } from './telas-conta.js';
 import * as lembrete from './lembrete.js';
 import { ic } from './icones.js';
+import './tema.js';
+import { primeiraVez } from './tutorial.js';
 
 const $ = (s) => document.querySelector(s);
 const main = $('#conteudo'), notaEl = $('#nota'), avisoEl = $('#aviso');
 const MENU = [['hoje', 'Hoje'], ['plano', 'Plano'], ['biblia', 'Bíblia'], ['feed', 'Feed'], ['progresso', 'Progresso']];
+$('.ajuda').innerHTML = `${ic.ajuda}<span>Como usar</span>`;
 $('.menu').innerHTML = MENU.map(([k, n]) => `<a href="#/${k}" data-aba="${k}">${ic[k]}<span>${n}</span></a>`).join('');
 
 /* Rotas */
@@ -22,6 +25,7 @@ async function tela() {
   document.querySelectorAll('[data-aba]').forEach((x) => (x.dataset.aba === aba ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   const visitante = conta.ativa && !conta.atual();
   document.body.classList.toggle('visitante', visitante);
+  document.body.classList.toggle('lendo', !visitante && (a === 'ler' || (a === 'biblia' && !!c))); // leitura sem distrações
   try {
     if (visitante && a !== 'conta' && a !== 'sobre') return t.telaBoasVindas();
     switch (a) {
@@ -61,12 +65,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) guard
 let animar = null; // seletor do check que acabou de ser marcado
 let eraVisitante = null;
 async function desenha({ novaPagina = false } = {}) {
-  if (!novaPagina && (main.querySelector('form') || document.activeElement?.name === 'hora')) return; // não apaga o que a pessoa está digitando
+  if (!novaPagina && (main.querySelector('form') || ['hora', 'busca'].includes(document.activeElement?.name))) return; // não apaga o que a pessoa está digitando
   const minha = ++vez, html = await tela();
   if (minha !== vez) return;
   const visitante = document.body.classList.contains('visitante');
   if (eraVisitante !== null && eraVisitante !== visitante) novaPagina = true; // entrou ou saiu: começa do topo
   eraVisitante = visitante;
+  if (novaPagina && !visitante) primeiraVez();
   const foco = document.activeElement?.closest?.('[data-ler],[data-dia]');
   const chave = foco && (foco.dataset.ler ? `[data-ler="${foco.dataset.ler}"]` : `[data-dia="${foco.dataset.dia}"]`);
   const rolagem = $('.abas')?.scrollLeft;
@@ -82,7 +87,7 @@ async function desenha({ novaPagina = false } = {}) {
   } else if (chave) main.querySelector(chave)?.focus({ preventScroll: true });
   if (animar) { main.querySelector(animar)?.classList.add('agora'); animar = null; }
   const abas = $('.abas'), atual = abas?.querySelector('[aria-current]');
-  if (abas) abas.scrollLeft = novaPagina ? atual.offsetLeft - (abas.clientWidth - atual.offsetWidth) / 2 : rolagem;
+  if (abas) abas.scrollLeft = novaPagina && atual ? atual.offsetLeft - (abas.clientWidth - atual.offsetWidth) / 2 : rolagem;
 }
 addEventListener('hashchange', () => { notaEl.hidePopover?.(); versos.fechar(); desenha({ novaPagina: true }); });
 
@@ -225,6 +230,18 @@ main.addEventListener('submit', async (e) => {
 });
 addEventListener('scroll', () => { if (notaEl.matches(':popover-open')) notaEl.hidePopover(); }, { passive: true });
 
+/* Busca na Bíblia: filtra os livros e abre direto uma referência, como "João 3:16" */
+let destinoBusca = null;
+main.addEventListener('input', (e) => {
+  if (e.target.name !== 'busca') return;
+  const { ids, destino } = t.buscaBiblia(e.target.value), atalho = main.querySelector('.atalho');
+  destinoBusca = destino;
+  main.querySelectorAll('[data-livro]').forEach((x) => { x.hidden = !ids.has(x.dataset.livro); });
+  main.querySelectorAll('.testamento').forEach((x) => { x.hidden = !x.querySelector('[data-livro]:not([hidden])'); });
+  atalho.innerHTML = destino ? `<a class="botao" href="${destino.href}">Abrir ${destino.nome} ${ic.seta}</a>` : ids.size ? '' : '<p>Nenhum livro com esse nome. Tente “João 3:16” ou “Salmos”.</p>';
+});
+main.addEventListener('keydown', (e) => { if (e.target.name === 'busca' && e.key === 'Enter' && destinoBusca) location.hash = destinoBusca.href; });
+
 /* Tamanho do texto */
 const TAMANHOS = [17, 19, 21, 24, 28, 32];
 let tam = 2;
@@ -255,7 +272,7 @@ function pintaConta() {
   const c = conta.atual();
   contaLink.hidden = !conta.ativa;
   contaLink.classList.toggle('dentro', !!c && !c.expirada);
-  contaLink.textContent = c && !c.expirada ? c.email[0].toUpperCase() : 'Entrar';
+  contaLink.innerHTML = c && !c.expirada ? `<b aria-hidden="true">${t.esc(c.email[0].toUpperCase())}</b><span>Sua conta</span>` : 'Entrar';
   contaLink.setAttribute('aria-label', c && !c.expirada ? `Sua conta, ${c.email}` : 'Entrar na conta');
 }
 conta.aoMudarConta(() => { pintaConta(); if (!location.hash.startsWith('#/feed') || !conta.atual()) desenha(); });
