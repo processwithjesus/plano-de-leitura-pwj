@@ -5,27 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plano de Leitura 2027 · PWJ</title>
 <meta name="description" content="A Bíblia inteira em 2027, um pouco por dia, todo mundo no mesmo trecho.">
-<meta name="theme-color" content="#e3dacd">
+<meta name="theme-color" content="#f5f1ed">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="img/favicon-64.png">
 <link rel="apple-touch-icon" href="img/app-180.png">
 <meta name="apple-mobile-web-app-title" content="Leitura PWJ">
 <link rel="preload" href="fonts/d-din-700.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+try { var t = localStorage.getItem('pwj.tema'); document.documentElement.dataset.tema = t === 'escuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'escuro' : 'claro'; } catch (e) {}
+</script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <a class="pular" href="#conteudo">Ir para o conteúdo</a>
-<header class="topo">
-  <a class="marca" href="#/hoje" aria-label="PWJ, ir para a leitura de hoje"><img src="img/logo-pwj-claro.png" width="282" height="116" alt="PWJ"></a>
+<header class="lateral">
+  <a class="marca" href="#/hoje" aria-label="PWJ, ir para a leitura de hoje"><span class="logo" aria-hidden="true"></span></a>
   <nav class="menu" aria-label="Principal"></nav>
-  <div class="direita"><button class="instalar" type="button" hidden aria-label="Instalar o aplicativo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg>Instalar</button><a class="conta-link" href="#/conta" hidden></a></div>
+  <div class="ferramentas">
+    <button class="instalar" type="button" hidden aria-label="Instalar o aplicativo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg><span>Instalar</span></button>
+    <button class="ajuda" type="button" data-tutorial aria-label="Como usar: abrir o tutorial"></button>
+    <button class="tema" type="button"></button>
+    <a class="conta-link" href="#/conta" hidden></a>
+  </div>
 </header>
+<div class="palco">
 <main id="conteudo" tabindex="-1"></main>
 <footer class="rodape">
   <a href="#/sobre">Como usar</a>
   <a href="https://form.jotform.com/230485238066054" target="_blank" rel="noopener">Entrar em um grupo</a>
   <a href="https://www.instagram.com/pwj.esus/" target="_blank" rel="noopener">Instagram @pwj.esus</a>
 </footer>
+</div>
 <div id="nota" popover></div>
 <div id="aviso" role="status" aria-live="polite"></div>
 <noscript>Este aplicativo precisa de JavaScript ativado no navegador.</noscript>

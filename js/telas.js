@@ -29,12 +29,18 @@ const situacao = (d) => {
 };
 const SITUACAO = { completo: 'completo', parte: 'lido em parte', atras: 'ficou para trás', aler: 'a ler' };
 
+// Estimativa: cerca de 23 palavras por versículo, a 200 palavras por minuto.
+const versiculosDe = (l) => l[2].reduce((s, [, a, b]) => s + b - a + 1, 0);
+const minutos = (ls) => Math.max(1, Math.round(ls.reduce((s, l) => s + versiculosDe(l), 0) * 23 / 200));
+const topoTela = (titulo, apoio, acoes = '') => `<header class="topo-tela"><div><h1>${titulo}</h1>${apoio ? `<p class="apoio">${apoio}</p>` : ''}</div>${acoes}</header>`;
+
 /* ---------- Hoje ---------- */
 export function telaDia(d) {
   const dia = dias[indiceDia[d]];
   if (!dia) return telaPerdida();
   const h = hoje(), r = resumo(), i = indiceDia[d];
-  const n = quantas(d), proxima = [0, 1, 2].find((k) => !lida(d, k));
+  const n = quantas(d), parou = parada();
+  const vez = parou?.d === d ? parou.i : [0, 1, 2].find((k) => !lida(d, k)); // a leitura em destaque
   const mes = meses[mesDe(d)];
 
   // Semana de segunda a domingo; 4/1/2027 é segunda.
@@ -50,42 +56,39 @@ export function telaDia(d) {
   if (h < PRIMEIRO && d === PRIMEIRO) { const f = diasEntre(h, PRIMEIRO); apoio = `O plano começa ${f === 1 ? 'amanhã' : `em ${f} dias`}. Se quiser, pode ir na frente.`; }
   if (h > ULTIMO && d === ULTIMO) apoio = 'O plano de 2027 terminou. Você ainda pode completar os dias que faltam.';
 
-  const seguinte = dias[i + 1]?.d, parou = parada();
-  const acao = n === 3
-    ? `<div class="fim"><p><strong>Dia completo.</strong> ${d === ULTIMO ? 'Você chegou ao último dia do plano.' : d < h ? 'Um a menos para trás.' : 'Volte amanhã.'}</p>${d !== h && d < h && r.atrasados.length ? `<a class="botao claro" href="#/dia/${r.atrasados[0]}">Próximo dia pendente ${ic.seta}</a>` : seguinte ? `<a class="botao claro" href="#/dia/${seguinte}">Ver ${dataLonga(seguinte).split(',')[0]} ${ic.seta}</a>` : ''}</div>`
-    : parou?.d === d ? `<a class="botao" href="#/ler/${d}/${parou.i}">Continuar em ${refVerso(parou.v)} ${ic.seta}</a>`
-    : `<a class="botao" href="#/ler/${d}/${proxima}">${n ? 'Continuar' : 'Começar'} por ${nomeLeitura(dia.l[proxima])} ${ic.seta}</a>`;
+  const seguinte = dias[i + 1]?.d;
+  const fim = n < 3 ? '' : `<div class="fim"><p><strong>Dia completo.</strong> ${d === ULTIMO ? 'Você chegou ao último dia do plano.' : d < h ? 'Um a menos para trás.' : 'Volte amanhã.'}</p>${d !== h && d < h && r.atrasados.length ? `<a class="botao" href="#/dia/${r.atrasados[0]}">Próximo dia pendente ${ic.seta}</a>` : seguinte ? `<a class="botao" href="#/dia/${seguinte}">Ver ${dataLonga(seguinte).split(',')[0]} ${ic.seta}</a>` : ''}</div>`;
+  const leitura = (l, k) => {
+    const ja = lida(d, k), destaque = k === vez, nv = versiculosDe(l);
+    const acao = ja ? 'Reler' : !destaque ? 'Ler' : parou?.d === d ? `Continuar em ${refVerso(parou.v)}` : 'Ler agora';
+    return `<li class="${ja ? 'lida' : ''} ${destaque ? 'vez' : ''}">${check(d, k, nomeLeitura(l))}<a href="#/ler/${d}/${k}">${sigla(l, k)}<span class="nome"><strong>${nomeHtml(l)}</strong><small>${pl(nv, 'versículo', 'versículos')}, ${minutos([l])} min</small></span><em>${acao} ${ic.seta}</em></a></li>`;
+  };
 
-  return `<div class="dupla">
-  <section class="painel dia">
-    <div class="cabeca">
-      <div><h1>${maiuscula(dataLonga(d))}</h1><p class="apoio">${apoio}</p></div>
-      ${d !== diaAtual() ? `<a class="botao claro" href="#/hoje">Voltar para hoje</a>` : ''}
-    </div>
-    <nav class="semana" aria-label="Dias da semana">
-      ${navega(somaDias(d, -7), ic.antes, 'Semana anterior')}
-      <ol>${semana.map((x) => { const s = situacao(x), nome = SEM[paraData(x).getDay()], num = paraData(x).getDate();
-        return indiceDia[x] === undefined ? `<li><span class="diazinho fora"><small>${nome}</small><b>${num}</b></span></li>`
-          : `<li><a class="diazinho ${s}${x === h ? ' ehoje' : ''}" href="#/dia/${x}" ${x === d ? 'aria-current="date"' : ''} aria-label="${dataLonga(x)}, ${SITUACAO[s]}"><small>${nome}</small><b>${num}</b><i style="--n:${quantas(x)}"></i></a></li>`; }).join('')}</ol>
-      ${navega(somaDias(d, 7), ic.depois, 'Próxima semana')}
-    </nav>
+  return `${topoTela(maiuscula(dataLonga(d)), apoio, `<div class="navega">${navega(somaDias(d, -7), ic.antes, 'Semana anterior')}${d !== diaAtual() ? '<a class="botao claro" href="#/hoje">Hoje</a>' : ''}${navega(somaDias(d, 7), ic.depois, 'Próxima semana')}</div>`)}
+  <nav class="semana" aria-label="Dias da semana"><ol>${semana.map((x) => { const s = situacao(x), nome = SEM[paraData(x).getDay()], num = paraData(x).getDate();
+    return indiceDia[x] === undefined ? `<li><span class="diazinho fora"><small>${nome}</small><b>${num}</b></span></li>`
+      : `<li><a class="diazinho ${s}${x === h ? ' ehoje' : ''}" href="#/dia/${x}" ${x === d ? 'aria-current="date"' : ''} aria-label="${dataLonga(x)}, ${SITUACAO[s]}"><small>${nome}</small><b>${num}</b><i style="--n:${quantas(x)}">${s === 'completo' ? ic.check : ''}</i></a></li>`; }).join('')}</ol></nav>
+  <div class="dupla">
+  <section class="dia" aria-labelledby="t-leituras">
     ${parou && parou.d !== d && d === diaAtual() ? `<a class="retomar" href="#/ler/${parou.d}/${parou.i}"><span>Você parou em <strong>${refVerso(parou.v)}</strong>, leitura de ${dataLonga(parou.d).split(', ')[1]}</span><em>Continuar ${ic.seta}</em></a>` : ''}
-    <ul class="leituras">${dia.l.map((l, k) => `<li class="${lida(d, k) ? 'lida' : ''}">${check(d, k, nomeLeitura(l))}<a href="#/ler/${d}/${k}">${sigla(l, k)}<span>${nomeHtml(l)}</span><em>${lida(d, k) ? 'Reler' : 'Ler'} ${ic.seta}</em></a></li>`).join('')}</ul>
-    ${acao}
+    ${fim}
+    <div class="linha-titulo"><h2 id="t-leituras">Três leituras</h2><p>${n === 3 ? 'Todas lidas' : `${n ? `${n} de 3 lidas, faltam` : 'Ao todo,'} uns ${minutos(dia.l.filter((_, k) => !lida(d, k)))} min`}</p></div>
+    <ol class="leituras">${dia.l.map(leitura).join('')}</ol>
+    <div class="conversa">
+      <h2>Para conversar em ${MESES[mesDe(d)]}</h2>
+      <p>${mes.conversa}</p>
+    </div>
   </section>
   <aside>
-    <a class="balao verde" href="#/progresso">
-      <h2>${r.inteiros ? `${pl(r.inteiros, 'dia completo', 'dias completos')} de ${dias.length}` : `${dias.length} dias pela frente`}</h2>
+    <a class="cartao ano-resumo" href="#/progresso">
+      <h2>Seu ano</h2>
+      <p class="grande"><b>${num(r.inteiros)}</b> de ${dias.length} dias completos</p>
       ${barra(r.capitulos / TOTAL_CAPITULOS, 'Bíblia lida')}
-      <p>${num(r.capitulos)} de ${num(TOTAL_CAPITULOS)} capítulos${r.sequencia > 1 ? `, ${r.sequencia} dias seguidos` : ''}</p>
+      <p>${num(r.capitulos)} de ${num(TOTAL_CAPITULOS)} capítulos${r.sequencia > 1 ? `<br>${r.sequencia} dias seguidos` : ''}</p>
       <span class="ir">Ver progresso ${ic.seta}</span>
     </a>
-    ${r.atrasados.length ? `<div class="aviso"><h2>${r.atrasados.length === 1 ? 'Um dia ficou' : `${num(r.atrasados.length)} dias ficaram`} para trás</h2><p>Continue no de hoje e siga junto com o grupo. O resto pode esperar um dia mais calmo.</p><a href="#/dia/${r.atrasados[0]}">Abrir ${dataLonga(r.atrasados[0])}</a></div>` : ''}
-    ${convidar() ? `<div class="convite"><h2>Quer um lembrete para ler?</h2><p>${situacaoLembrete() === 'instalar' ? 'Instale o app na Tela de Início e escolha o melhor horário.' : 'Uma notificação por dia, no horário que você escolher.'}</p><div class="acoes"><a class="botao" href="#/conta">Escolher horário</a><button class="texto" type="button" data-adiar>Agora não</button></div></div>` : ''}
-    <div class="balao marrom">
-      <h2>Para conversar em ${MESES[mesDe(d)]}</h2>
-      <p class="pergunta">${mes.conversa}</p>
-    </div>
+    ${r.atrasados.length ? `<div class="cartao pendente"><h2>${r.atrasados.length === 1 ? 'Um dia ficou' : `${num(r.atrasados.length)} dias ficaram`} para trás</h2><p>Continue no de hoje e siga junto com o grupo. O resto pode esperar um dia mais calmo.</p><a class="ir" href="#/dia/${r.atrasados[0]}">Abrir ${dataLonga(r.atrasados[0]).split(', ')[1]} ${ic.seta}</a></div>` : ''}
+    ${convidar() ? `<div class="cartao convite"><h2>Quer um lembrete para ler?</h2><p>${situacaoLembrete() === 'instalar' ? 'Instale o app na Tela de Início e escolha o melhor horário.' : 'Uma notificação por dia, no horário que você escolher.'}</p><div class="acoes"><a class="botao" href="#/conta">Escolher horário</a><button class="texto" type="button" data-adiar>Agora não</button></div></div>` : ''}
   </aside></div>`;
 }
 
@@ -95,18 +98,18 @@ export function telaBoasVindas() {
   const quando = falta > 1 ? `Começa em ${falta} dias, na ${dataLonga(PRIMEIRO)}.` : falta === 1 ? 'Começa amanhã.' : falta === 0 ? 'Começa hoje.'
     : h > ULTIMO ? 'O plano de 2027 terminou.' : `Já começou, e dá para entrar agora. Hoje é ${dataLonga(h)}.`;
   const guardadas = dias.some((x) => quantas(x.d));
-  return `<div class="dupla boas-vindas">
-    <section class="painel verde capa"><div><h1>A Bíblia inteira em 2027, todo mundo no mesmo trecho</h1>
-      <p class="lide">De 4 de janeiro a 31 de dezembro, um pouco por dia. Você não precisa ter lido antes nem entender tudo de primeira.</p></div>
-      <div><p class="quando">${quando}</p>
+  return `<div class="boas-vindas">
+    <section class="capa"><h1>A Bíblia inteira em 2027, todo mundo no mesmo trecho</h1>
+      <p class="lide">De 4 de janeiro a 31 de dezembro, um pouco por dia. Você não precisa ter lido antes nem entender tudo de primeira.</p>
       <div class="acoes"><a class="botao" href="#/conta/criar">Criar minha conta ${ic.seta}</a><a class="botao claro" href="#/conta/entrar">Já tenho conta</a></div>
-      ${guardadas ? '<p class="junto-vai">O que você já marcou neste aparelho vai junto para a sua conta.</p>' : ''}</div></section>
-    <div class="lado"><section class="painel"><h2>Como funciona</h2>
-      <dl><dt>Três leituras por dia</dt><dd>Duas do Antigo Testamento e uma do Novo, com o texto aqui no app.</dd>
-        <dt>Marque o que leu</dt><dd>Seu progresso fica igual no celular e no computador.</dd>
-        <dt>Perdeu um dia?</dt><dd>Continue no de hoje e siga junto com o grupo.</dd></dl></section>
-    <section class="painel amarelo"><h2>${falta > 0 ? 'O primeiro dia' : 'A leitura de hoje'}</h2>
-      <ul class="amostra">${dia.l.map((l, k) => `<li>${sigla(l, k)}<span>${nomeHtml(l)}</span></li>`).join('')}</ul></section></div></div>`;
+      <p class="quando">${quando}</p>
+      ${guardadas ? '<p class="junto-vai">O que você já marcou neste aparelho vai junto para a sua conta.</p>' : ''}</section>
+    <section class="cartao amostra"><h2>${falta > 0 ? 'O primeiro dia' : 'A leitura de hoje'}</h2><p class="apoio">${maiuscula(dataLonga(dia.d))}, cerca de ${minutos(dia.l)} min</p>
+      <ul>${dia.l.map((l, k) => `<li>${sigla(l, k)}<span class="nome"><strong>${nomeHtml(l)}</strong><small>${pl(versiculosDe(l), 'versículo', 'versículos')}</small></span></li>`).join('')}</ul></section>
+    <section class="como"><h2>Como funciona</h2>
+      <dl><div><dt>Três leituras por dia</dt><dd>Duas do Antigo Testamento e uma do Novo, com o texto aqui no app.</dd></div>
+        <div><dt>Marque o que leu</dt><dd>Seu progresso fica igual no celular e no computador.</dd></div>
+        <div><dt>Perdeu um dia?</dt><dd>Continue no de hoje e siga junto com o grupo.</dd></div></dl></section></div>`;
 }
 
 /* ---------- Plano ---------- */
@@ -127,69 +130,83 @@ export function telaPlano(m) {
   if (!meses[m]) return telaPerdida();
   const doMes = dias.filter((x) => mesDe(x.d) === m), info = meses[m], h = hoje();
   const prontos = doMes.filter((x) => completo(x.d)).length;
-  return `<section class="painel">
+  const vizinho = (x, icone, rotulo) => (MESES[x] ? `<a class="redondo" href="#/plano/${x + 1}" aria-label="${rotulo}, ${MESES[x]}">${icone}</a>` : `<span class="redondo" aria-hidden="true">${icone}</span>`);
+  const semanas = [];
+  for (const x of doMes) { if (!semanas.length || paraData(x.d).getDay() === 1) semanas.push([]); semanas.at(-1).push(x); }
+  const linha = (x) => `<li class="${x.d === h ? 'ehoje' : ''} ${completo(x.d) ? 'completo' : ''}">
+    <a class="data" href="#/dia/${x.d}" aria-label="${dataLonga(x.d)}"><b>${paraData(x.d).getDate()}</b><small>${x.d === h ? 'hoje' : SEM[paraData(x.d).getDay()]}</small></a>
+    <div class="refs">${x.l.map((l, k) => `<a class="ref ${lida(x.d, k) ? 'lida' : ''}" href="#/ler/${x.d}/${k}" aria-label="${nomeLeitura(l)}${lida(x.d, k) ? ', lida' : ''}"><i class="t${k}">${livro[l[0]].sigla}</i>${livro[l[0]].v.length === 1 ? '' : l[1]}${lida(x.d, k) ? ic.check : ''}</a>`).join('')}</div>
+    ${checkDia(x.d)}</li>`;
+  return `${topoTela(maiuscula(MESES[m]), prontos ? `${prontos} de ${doMes.length} dias completos` : `${pl(doMes.length, 'dia', 'dias')} de leitura`,
+    `<div class="navega">${vizinho(m - 1, ic.antes, 'Mês anterior')}${m !== mesDe(diaAtual()) ? '<a class="botao claro" href="#/plano">Mês atual</a>' : ''}${vizinho(m + 1, ic.depois, 'Próximo mês')}</div>`)}
     <nav class="abas" aria-label="Meses">${MESES.map((x, i) => `<a href="#/plano/${i + 1}" ${i === m ? 'aria-current="page"' : ''} aria-label="${maiuscula(x)}">${maiuscula(x).slice(0, 3)}</a>`).join('')}</nav>
     <div class="mes">
       <div class="mes-resumo">
-        <h1>${maiuscula(MESES[m])}</h1>
-        <p class="apoio">${prontos ? `${prontos} de ${doMes.length} dias completos` : `${pl(doMes.length, 'dia', 'dias')} de leitura`}</p>
-        ${barra(prontos / doMes.length, `Progresso de ${MESES[m]}`)}
-        ${calendario(m)}
-        <h2>Leituras do mês</h2>
-        <ul class="trilhas">${info.leituras.map((l, k) => `<li><i class="t${k}"></i>${l}</li>`).join('')}</ul>
-        ${info.nota ? `<p class="recado">${info.nota}</p>` : ''}
+        <section class="cartao">${barra(prontos / doMes.length, `Progresso de ${MESES[m]}`)}${calendario(m)}</section>
+        <section class="cartao do-mes"><h2>Leituras do mês</h2>
+          <ul class="trilhas">${info.leituras.map((l, k) => `<li><i class="t${k}"></i>${l}</li>`).join('')}</ul>
+          ${info.nota ? `<p class="recado">${info.nota}</p>` : ''}</section>
       </div>
-      <ol class="tabela">${doMes.map((x) => `<li class="${x.d === h ? 'ehoje' : ''} ${completo(x.d) ? 'completo' : ''} ${paraData(x.d).getDay() === 0 ? 'domingo' : ''}">
-        <a class="data" href="#/dia/${x.d}" aria-label="${dataLonga(x.d)}"><b>${paraData(x.d).getDate()}</b> ${SEM[paraData(x.d).getDay()]}</a>
-        ${x.l.map((l, k) => `<a class="ref ${lida(x.d, k) ? 'lida' : ''}" href="#/ler/${x.d}/${k}" aria-label="${nomeLeitura(l)}${lida(x.d, k) ? ', lida' : ''}"><span class="t${k}">${livro[l[0]].sigla}</span> ${l[1]}${lida(x.d, k) && !completo(x.d) ? ic.check : ''}</a>`).join('')}
-        ${checkDia(x.d)}</li>`).join('')}</ol>
-    </div></section>`;
+      <div class="semanas">${semanas.map((s) => { const [a, z] = [s[0], s.at(-1)].map((x) => paraData(x.d).getDate());
+        return `<section class="cartao"><h2>${a === z ? `Dia ${a}` : `${a} a ${z} de ${MESES[m]}`}</h2><ol class="tabela">${s.map(linha).join('')}</ol></section>`; }).join('')}</div>
+    </div>`;
 }
 
 /* ---------- Progresso ---------- */
 export function telaProgresso() {
   const r = resumo(), h = hoje(), lv = livrosCompletos(r);
+  // Cada mês é um link só: 12 paradas no teclado em vez de 362. O dia a dia fica no Plano.
   const cal = MESES.map((nome, m) => {
-    const doMes = dias.filter((x) => mesDe(x.d) === m);
-    const vazio = (paraData(`2027-${String(m + 1).padStart(2, '0')}-01`).getDay() + 6) % 7 + (m === 0 ? 3 : 0);
-    return `<li><h3><a href="#/plano/${m + 1}">${maiuscula(nome)}</a> <span>${doMes.filter((x) => completo(x.d)).length}/${doMes.length}</span></h3>
-      <div class="mini">${doMes.map((x, k) => { const s = situacao(x.d); return `<a class="${s}${x.d === h ? ' ehoje' : ''}" href="#/dia/${x.d}" title="${dataLonga(x.d)}: ${SITUACAO[s]}" aria-label="${dataLonga(x.d)}, ${SITUACAO[s]}" ${k === 0 ? `style="grid-column:${vazio % 7 + 1}"` : ''}></a>`; }).join('')}</div></li>`;
+    const doMes = dias.filter((x) => mesDe(x.d) === m), prontos = doMes.filter((x) => completo(x.d)).length;
+    const vazio = (paraData(doMes[0].d).getDay() + 6) % 7;
+    return `<li><a href="#/plano/${m + 1}" aria-label="${maiuscula(nome)}, ${prontos} de ${doMes.length} dias completos"><h3>${maiuscula(nome)} <span>${prontos}/${doMes.length}</span></h3>
+      <div class="mini">${doMes.map((x, k) => `<i class="${situacao(x.d)}${x.d === h ? ' ehoje' : ''}" ${k === 0 ? `style="grid-column:${vazio + 1}"` : ''}></i>`).join('')}</div></a></li>`;
   }).join('');
-  const hifens = (n) => n.replace(/^(\d) /, '$1\u00a0').replace('Tessaloni', 'Tessaloni\u00ad').replace('Colos', 'Colos\u00ad');
   const estante = (nt) => livros.filter((l) => l.nt === nt).map((l) => { const x = r.porLivro[l.id], f = x.fracao, c = x.capitulos.filter(Boolean).length;
-    return `<li><a class="${f >= 1 ? 'cheio' : ''}" href="#/biblia/${l.id}" style="--f:${(f * 100).toFixed(1)}%" aria-label="${l.nome}, ${c} de ${pl(l.v.length, 'capítulo', 'capítulos')}"><span>${hifens(l.nome)}</span><small>${f >= 1 ? ic.check : `${c}/${l.v.length}`}</small></a></li>`; }).join('');
-  const partes = [];
-  if (r.inteiros) partes.push(pl(r.inteiros, 'dia completo', 'dias completos'));
-  if (r.sequencia > 1) partes.push(`${r.sequencia} seguidos`);
-  if (lv) partes.push(pl(lv, 'livro inteiro', 'livros inteiros'));
-  return `<section class="painel geral">
-      <h1>${r.capitulos ? `Você leu ${num(r.capitulos)} dos ${num(TOTAL_CAPITULOS)} capítulos da Bíblia` : 'Seu progresso aparece aqui'}</h1>
-      ${barra(r.capitulos / TOTAL_CAPITULOS, 'Bíblia lida')}
-      <p>${partes.length ? partes.join(', ') + '.' : r.capitulos ? 'Bom começo. Termine as três leituras de um dia para completar o primeiro.' : 'Marque a primeira leitura e o ano começa a se preencher.'}</p>
+    return `<li><a class="${f >= 1 ? 'cheio' : ''}" href="#/biblia/${l.id}" style="--f:${(f * 100).toFixed(1)}%" aria-label="${l.nome}, ${c} de ${pl(l.v.length, 'capítulo', 'capítulos')}"><span>${l.nome}</span><small>${f >= 1 ? ic.check : `${c}/${l.v.length}`}</small></a></li>`; }).join('');
+  const f = r.capitulos / TOTAL_CAPITULOS, porcento = f && f < .01 ? 'menos de 1' : Math.floor(f * 100);
+  return `${topoTela('Progresso', r.capitulos ? '' : 'Marque a primeira leitura e o ano começa a se preencher.')}
+    <section class="geral">
+      <p class="grande"><b>${num(r.capitulos)}</b> de ${num(TOTAL_CAPITULOS)} capítulos da Bíblia</p>
+      ${barra(f, 'Bíblia lida')}
+      <p>${porcento}% da Bíblia lida</p>
     </section>
-    <section class="painel"><div class="cabeca"><h2>O ano</h2>
+    <dl class="numeros"><div><dt>Dias completos</dt><dd>${num(r.inteiros)}<small> de ${dias.length}</small></dd></div>
+      <div><dt>Dias seguidos</dt><dd>${num(r.sequencia)}</dd></div>
+      <div><dt>Livros inteiros</dt><dd>${lv}<small> de ${livros.length}</small></dd></div></dl>
+    <section class="cartao"><div class="linha-titulo"><h2>O ano</h2>
       <ul class="legenda"><li class="completo">Completo</li><li class="parte">Em parte</li><li class="atras">Ficou para trás</li><li class="aler">A ler</li></ul></div>
       <ol class="ano">${cal}</ol></section>
-    <section class="painel"><h2>Antigo Testamento</h2><ul class="estante">${estante(false)}</ul>
-      <h2>Novo Testamento</h2><ul class="estante">${estante(true)}</ul></section>`;
+    <section class="cartao"><h2>Antigo Testamento</h2><ul class="estante">${estante(false)}</ul></section>
+    <section class="cartao"><h2>Novo Testamento</h2><ul class="estante">${estante(true)}</ul></section>`;
 }
 
 /* ---------- Bíblia ---------- */
+const simples = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '');
+/** "joao 3:16" → livros que combinam e, se houver capítulo, o endereço para abrir direto. */
+export function buscaBiblia(q) {
+  const [, nome = '', cap, ver] = q.trim().match(/^(\d?\s*[^\d]*?)\s*(?:(\d+)(?:\s*[:.,\s]\s*(\d+))?)?$/) ?? [, q];
+  const b = simples(nome), acha = (f) => livros.filter(f);
+  const ordem = b ? [...new Set([...acha((l) => simples(l.nome) === b), ...acha((l) => simples(l.sigla) === b), ...acha((l) => simples(l.nome).startsWith(b)), ...acha((l) => simples(l.nome).includes(b))])] : livros;
+  // "sl" é a sigla, mas quem digita "salmo" ou "salmos" chega no mesmo livro pelo começo do nome.
+  const l = ordem.find((x) => x.v[cap - 1]), v = l && ver && ver >= 1 && ver <= l.v[cap - 1] ? `/${+ver}` : '';
+  return { ids: new Set(ordem.map((x) => x.id)), destino: /[a-z]/.test(b) && l ? { href: `#/biblia/${l.id}/${+cap}${v}`, nome: v ? refVerso(`${l.id}/${+cap}/${+ver}`) : `${l.id === 'sl' ? 'Salmo' : l.nome} ${+cap}` } : null };
+}
 export function telaBiblia() {
-  const r = resumo();
-  const lista = (nt) => livros.filter((l) => l.nt === nt).map((l) => `<li><a class="${r.porLivro[l.id].fracao >= 1 ? 'cheio' : ''}" href="#/biblia/${l.id}"><span>${l.nome}</span><small>${l.v.length}</small></a></li>`).join('');
-  return `<section class="painel"><h1>Bíblia</h1><p class="apoio">Bíblia Livre, completa e disponível sem internet.</p>
-    <a class="retomar" href="#/marcados"><span><strong>Marcações e reflexões</strong></span><em>${marcados().length ? pl(marcados().length, 'versículo', 'versículos') : 'Ver'} ${ic.seta}</em></a>
-    <h2>Antigo Testamento</h2><ul class="estante simples">${lista(false)}</ul>
-    <h2>Novo Testamento</h2><ul class="estante simples">${lista(true)}</ul></section>`;
+  const r = resumo(), qtd = marcados().length;
+  const lista = (nt) => livros.filter((l) => l.nt === nt).map((l) => `<li data-livro="${l.id}"><a class="${r.porLivro[l.id].fracao >= 1 ? 'cheio' : ''}" href="#/biblia/${l.id}" aria-label="${l.nome}, ${pl(l.v.length, 'capítulo', 'capítulos')}"><span>${l.nome}</span><small>${l.v.length}</small></a></li>`).join('');
+  return `${topoTela('Bíblia', 'Bíblia Livre, completa e disponível sem internet.', `<a class="botao claro" href="#/marcados">${ic.lapis} Marcações e reflexões${qtd ? ` (${num(qtd)})` : ''}</a>`)}
+    <div class="busca" role="search"><label for="busca">Buscar livro ou referência</label><div>${ic.busca}<input id="busca" name="busca" type="search" placeholder="Ex.: João 3:16" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"></div></div>
+    <div class="atalho" aria-live="polite"></div>
+    <section class="cartao testamento"><h2>Antigo Testamento</h2><ul class="estante simples">${lista(false)}</ul></section>
+    <section class="cartao testamento"><h2>Novo Testamento</h2><ul class="estante simples">${lista(true)}</ul></section>`;
 }
 export function telaLivro(id) {
   const l = livro[id];
   if (!l) return telaPerdida();
   const r = resumo();
-  return `<section class="painel"><a class="voltar" href="#/biblia">${ic.volta} Todos os livros</a><h1>${l.nome}</h1>
-    <p class="apoio">${pl(l.v.length, 'capítulo', 'capítulos')}. Em verde, os que você já leu no plano.</p>
-    <ol class="capitulos">${l.v.map((_, i) => `<li><a class="${capituloLido(r, id, i + 1) ? 'cheio' : ''}" href="#/biblia/${id}/${i + 1}" aria-label="Capítulo ${i + 1}${capituloLido(r, id, i + 1) ? ', lido' : ''}">${i + 1}</a></li>`).join('')}</ol></section>`;
+  return `<a class="voltar" href="#/biblia">${ic.volta} Todos os livros</a>${topoTela(l.nome, `${pl(l.v.length, 'capítulo', 'capítulos')}. Em verde, os que você já leu no plano.`)}
+    <section class="cartao"><ol class="capitulos">${l.v.map((_, i) => `<li><a class="${capituloLido(r, id, i + 1) ? 'cheio' : ''}" href="#/biblia/${id}/${i + 1}" aria-label="Capítulo ${i + 1}${capituloLido(r, id, i + 1) ? ', lido' : ''}">${i + 1}</a></li>`).join('')}</ol></section>`;
 }
 
 /* ---------- Leitor ---------- */
@@ -202,9 +219,10 @@ const versos = (l, cap, c, de, ate) => `<article><h2>${l.id === 'sl' ? 'Salmo' :
   ${cap.t && de === 1 ? `<p class="titulo-salmo">${texto(cap.t)}</p>` : ''}
   ${cap.v.slice(de - 1, ate).map((v, k) => `<p class="v" data-v="${l.id}/${c}/${de + k}"><button class="num" type="button">${de + k}</button><span class="tx">${texto(v)}</span></p>`).join('')}</article>`;
 
-const moldura = (voltar, rotulo, corpo, fim) => `<section class="painel leitor">
+const moldura = (voltar, rotulo, corpo, fim, trio = '') => `<section class="leitor">
   <div class="leitor-topo"><a class="voltar" href="${voltar}">${ic.volta} ${rotulo}</a>
-    <div class="tamanho" role="group" aria-label="Tamanho do texto"><button type="button" data-tam="-1" aria-label="Diminuir texto">A</button><button type="button" data-tam="1" aria-label="Aumentar texto">A</button></div></div>
+    <div class="tamanho" role="group" aria-label="Tamanho do texto"><button type="button" data-tam="-1" aria-label="Diminuir texto">A</button><button type="button" data-tam="1" aria-label="Aumentar texto">A</button></div><i class="andamento" aria-hidden="true"></i></div>
+  ${trio}
   <p class="dica-verso" hidden>Toque em um versículo para marcar com cor ou escrever uma reflexão.</p>
   <div class="escritura">${corpo}</div><div class="leitor-fim">${fim}</div></section>`;
 
@@ -219,7 +237,8 @@ export async function telaLer(d, k) {
   const fim = ja
     ? `<p class="ja">${ic.check} Leitura marcada</p><a class="botao" href="${destino}">${outra === undefined ? 'Voltar para o dia' : `Ir para ${nomeLeitura(dia.l[outra])}`} ${ic.seta}</a><button class="texto" type="button" data-ler="${d}/${k}">Desmarcar</button>`
     : `<button class="botao" type="button" data-concluir="${d}/${k}" data-destino="${destino}">${ic.check} Marcar e ${segue}</button>`;
-  return moldura(`#/dia/${d}`, dataLonga(d).split(', ')[1], l[2].map(([c, de, ate]) => versos(livro[l[0]], b[c - 1], c, de, ate)).join(''), fim);
+  return moldura(`#/dia/${d}`, dataLonga(d).split(', ')[1], l[2].map(([c, de, ate]) => versos(livro[l[0]], b[c - 1], c, de, ate)).join(''), fim,
+    `<nav class="trio" aria-label="Leituras do dia">${dia.l.map((x, i) => `<a href="#/ler/${d}/${i}" ${i === k ? 'aria-current="page"' : ''} aria-label="${nomeLeitura(x)}${lida(d, i) ? ', lida' : ''}"><i class="t${i}">${livro[x[0]].sigla}</i><span>${livro[x[0]].v.length === 1 ? livro[x[0]].nome : x[1]}</span>${lida(d, i) ? ic.check : ''}</a>`).join('')}</nav>`);
 }
 
 export async function telaCapitulo(id, c) {
@@ -238,18 +257,19 @@ export async function telaMarcados(filtro = 'tudo') {
   const textos = {};
   await Promise.all([...new Set(itens.map((x) => x.v.split('/')[0]))].map(async (id) => { try { textos[id] = await carregaLivro(id); } catch {} }));
   const aba = (k, nome, cor = '') => `<a href="#/marcados/${k}" ${k === filtro ? 'aria-current="page"' : ''}>${cor ? `<i data-cor="${cor}"></i>` : ''}${nome}</a>`;
-  return `<section class="painel"><a class="voltar" href="#/biblia">${ic.volta} Bíblia</a><h1>Marcações e reflexões</h1>
+  return `<a class="voltar" href="#/biblia">${ic.volta} Bíblia</a>${topoTela('Marcações e reflexões', '')}
     ${todos.length ? `<nav class="abas filtros" aria-label="Filtrar">${aba('tudo', 'Tudo')}${aba('reflexoes', 'Com reflexão')}${Object.entries(CORES).map(([k, n]) => aba(k, n, k)).join('')}</nav>` : ''}
     ${itens.length ? `<ul class="marcados">${itens.map((x) => { const [id, c, n] = x.v.split('/'), v = textos[id]?.[c - 1]?.v[n - 1];
       return `<li><a href="#/biblia/${x.v}"><strong>${refVerso(x.v)}</strong>${v ? `<p ${x.cor ? `data-cor="${x.cor}"` : ''}><span class="tx">${esc(v.replace(/⟪.*?⟫/g, '').replace(/[⟦⟧]/g, ''))}</span></p>` : ''}</a>${x.nota ? `<p class="minha-nota">${esc(x.nota).replace(/\n/g, '<br>')}</p>` : ''}</li>`; }).join('')}</ul>`
-      : `<div class="vazio"><h2>${todos.length ? 'Nada com este filtro' : 'Nenhuma marcação ainda'}</h2><p>Abra uma leitura e toque em um versículo para marcar com cor ou escrever o que entendeu.</p></div>`}</section>`;
+      : `<div class="vazio"><h2>${todos.length ? 'Nada com este filtro' : 'Nenhuma marcação ainda'}</h2><p>Abra uma leitura e toque em um versículo para marcar com cor ou escrever o que entendeu.</p></div>`}`;
 }
 
 /* ---------- Sobre ---------- */
-export const telaSobre = () => `<section class="painel sobre"><h1>Os processos não precisam ser vividos sozinhos</h1>
+export const telaSobre = () => `<section class="cartao sobre"><h1>Os processos não precisam ser vividos sozinhos</h1>
   <p class="apoio">De 4 de janeiro a 31 de dezembro, a gente vai ler a Bíblia inteira. Um pouco por dia, todo mundo no mesmo trecho.</p>
   <div class="colunas">
     <div><h2>Como usar</h2><p>Cada dia tem três leituras: duas do Antigo Testamento e uma do Novo. Toque em uma leitura para abrir o texto e marque quando terminar.</p>
+      <button class="botao claro" type="button" data-tutorial>Ver o tutorial</button>
       <dl><dt>Ore</dt><dd>Peça a Deus para falar com você antes de abrir o texto.</dd><dt>Leia</dt><dd>Siga a ordem do dia. Se um nome ou lugar travar, passe adiante.</dd><dt>Guarde</dt><dd>Escolha uma frase e anote onde você vai ver de novo.</dd><dt>Converse</dt><dd>Mande essa frase para alguém e conte por que ela ficou.</dd></dl></div>
     <div><h2>Perdeu um dia?</h2><p>Continue no de hoje e siga junto com o grupo. O que ficou para trás pode esperar um dia mais calmo.</p>
       <dl><dt>Semana difícil</dt><dd>Leia só a terceira leitura do dia, a do Novo Testamento.</dd><dt>Muito tempo parado</dt><dd>Volte no próximo dia 1º. Cada mês abre com um resumo do que vai ser lido.</dd><dt>Começando no meio do ano</dt><dd>Entre no dia de hoje. Os meses anteriores podem ficar para o próximo ano.</dd></dl></div>
@@ -258,5 +278,5 @@ export const telaSobre = () => `<section class="painel sobre"><h1>Os processos n
   <div class="creditos"><h2>Créditos</h2><p>Todas as Escrituras em português citadas são da Bíblia Livre (BLIVRE), Copyright © Diego Santos, Mario Sérgio e Marco Teles, <a href="http://sites.google.com/site/biblialivre/" target="_blank" rel="noopener">sites.google.com/site/biblialivre</a>, fevereiro de 2018. Licença <a href="https://creativecommons.org/licenses/by/3.0/br/" target="_blank" rel="noopener">Creative Commons Atribuição 3.0 Brasil</a>. Neste aplicativo, o texto foi convertido de formato, com espaços corrigidos depois da pontuação.</p>
   <p>Plano de leitura baseado no Plano de Leitura Bíblica 2027 da Zion Church, zionchurch.org.br. Datas de 4 a 16 de janeiro adaptadas pelo PWJ.</p></div></section>`;
 
-export const telaPerdida = () => `<section class="painel"><h1>Esta página não existe</h1><p class="apoio">O endereço pode ter mudado.</p><a class="botao" href="#/hoje">Ir para a leitura de hoje ${ic.seta}</a></section>`;
-export const telaErro = () => `<section class="painel"><h1>O texto não abriu</h1><p class="apoio">Este livro ainda não foi baixado neste aparelho. Verifique a conexão e tente de novo.</p><button class="botao" type="button" data-recarregar>Tentar de novo</button></section>`;
+export const telaPerdida = () => `<section class="cartao solto"><h1>Esta página não existe</h1><p class="apoio">O endereço pode ter mudado.</p><a class="botao" href="#/hoje">Ir para a leitura de hoje ${ic.seta}</a></section>`;
+export const telaErro = () => `<section class="cartao solto"><h1>O texto não abriu</h1><p class="apoio">Este livro ainda não foi baixado neste aparelho. Verifique a conexão e tente de novo.</p><button class="botao" type="button" data-recarregar>Tentar de novo</button></section>`;
