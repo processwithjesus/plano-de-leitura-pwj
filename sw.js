@@ -1,7 +1,7 @@
 // Funciona sem internet: o app e a Bíblia inteira ficam guardados no aparelho.
 // Ao mudar arquivos em data/, fonts/ ou img/, aumente FIXOS para baixar tudo de novo.
-const APP = 'pwj-app-v13', FIXOS = 'pwj-fixos-v1';
-const CASCA = ['./', 'css/app.css', 'js/app.js', 'js/dados.js', 'js/progresso.js', 'js/telas.js', 'js/icones.js', 'js/tema.js', 'js/tutorial.js', 'js/config.js', 'js/conta.js', 'js/feed.js', 'js/marcacoes.js', 'js/versos.js', 'js/lembrete.js', 'js/telas-conta.js', 'js/vendor/supabase.js', 'manifest.webmanifest'];
+const APP = 'pwj-app-v14', FIXOS = 'pwj-fixos-v1';
+const CASCA = ['./', 'css/app.css', 'js/app.js', 'js/dados.js', 'js/progresso.js', 'js/telas.js', 'js/frases.js', 'js/icones.js', 'js/tema.js', 'js/tutorial.js', 'js/config.js', 'js/conta.js', 'js/feed.js', 'js/marcacoes.js', 'js/versos.js', 'js/lembrete.js', 'js/telas-conta.js', 'js/vendor/supabase.js', 'manifest.webmanifest'];
 const ESSENCIAIS = ['data/plano.json', 'fonts/d-din-400.woff2', 'fonts/d-din-700.woff2', 'fonts/d-din-400italic.woff2', 'img/logo-pwj-claro.png', 'img/favicon-64.png', 'img/app-192.png', 'img/icone-claro.png'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {

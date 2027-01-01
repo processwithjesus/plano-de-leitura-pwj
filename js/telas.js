@@ -5,6 +5,7 @@ import {
 import { lida, quantas, completo, resumo, livrosCompletos, capituloLido, parada } from './progresso.js';
 import { CORES, lista as marcados } from './marcacoes.js';
 import { ic } from './icones.js';
+import { fraseDoDia } from './frases.js';
 import { ativa as temContas } from './conta.js';
 import { convidar, situacao as situacaoLembrete } from './lembrete.js';
 
@@ -41,7 +42,7 @@ export function telaDia(d) {
   const h = hoje(), r = resumo(), i = indiceDia[d];
   const n = quantas(d), parou = parada();
   const vez = parou?.d === d ? parou.i : [0, 1, 2].find((k) => !lida(d, k)); // a leitura em destaque
-  const mes = meses[mesDe(d)];
+  const [autor, frase] = fraseDoDia(indiceDia[d]);
 
   // Semana de segunda a domingo; 4/1/2027 é segunda.
   const ini = somaDias(d, -((paraData(d).getDay() + 6) % 7));
@@ -75,8 +76,8 @@ export function telaDia(d) {
     <div class="linha-titulo"><h2 id="t-leituras">Três leituras</h2><p>${n === 3 ? 'Todas lidas' : `${n ? `${n} de 3 lidas, faltam` : 'Ao todo,'} uns ${minutos(dia.l.filter((_, k) => !lida(d, k)))} min`}</p></div>
     <ol class="leituras">${dia.l.map(leitura).join('')}</ol>
     <div class="conversa">
-      <h2>Para conversar em ${MESES[mesDe(d)]}</h2>
-      <p>${mes.conversa}</p>
+      <h2>${autor}</h2>
+      <p>“${frase}”</p>
     </div>
   </section>
   <aside>
