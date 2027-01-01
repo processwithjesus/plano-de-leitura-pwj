@@ -110,11 +110,11 @@ export async function telaFeed(acao, id) {
   }
   const lista = posts ?? [];
   return `<section class="feed">
-    <div class="painel cabeca"><div><h1>Feed</h1><p class="apoio">Dicas para a leitura, trechos de devocionais e avisos da PWJ.</p></div>
+    <div class="topo-tela"><div><h1>Feed</h1><p class="apoio">Dicas para a leitura, trechos de devocionais e avisos da PWJ.</p></div>
       ${equipe ? `<a class="botao" href="#/feed/nova">Nova publicação</a>` : ''}</div>
     ${falha ? `<div class="recado">${lista.length ? 'Sem conexão. Mostrando o que já estava neste aparelho.' : 'O feed não carregou. Verifique a conexão e tente de novo.'} <button class="texto" type="button" data-recarregar>Tentar de novo</button></div>` : ''}
     ${lista.map(post).join('')}
-    ${!lista.length && !falha ? `<div class="painel"><h2>Nada publicado ainda</h2><p class="apoio">${equipe ? 'Que tal uma dica para começar bem a leitura?' : 'As primeiras dicas da equipe vão aparecer aqui.'}</p></div>` : ''}
+    ${!lista.length && !falha ? `<div class="cartao"><h2>Nada publicado ainda</h2><p class="apoio">${equipe ? 'Que tal uma dica para começar bem a leitura?' : 'As primeiras dicas da equipe vão aparecer aqui.'}</p></div>` : ''}
     ${temMais && !falha ? '<button class="botao mais" type="button" data-mais-posts>Ver publicações anteriores</button>' : ''}
   </section>`;
 }
@@ -153,7 +153,7 @@ export function mexeFoto(i, tira) {
 
 function formulario(x) {
   fotos.forEach(solta); fotos = [...(x?.imagens ?? [])];
-  return `<section class="painel"><div class="conta larga"><a class="voltar" href="#/feed">${ic.volta} Feed</a><h1>${x ? 'Editar publicação' : 'Nova publicação'}</h1>
+  return `<section class="cartao quadro larga"><div class="conta larga"><a class="voltar" href="#/feed">${ic.volta} Feed</a><h1>${x ? 'Editar publicação' : 'Nova publicação'}</h1>
   <form data-form="publicar" ${x ? `data-id="${x.id}"` : ''}>
     <fieldset class="tipos imagens"><legend>Imagens (opcional)</legend><ul class="miniaturas">${miniaturas()}</ul><small>Até ${LIMITE}. A primeira define o formato. Artes de Instagram, em pé ou quadradas, funcionam bem.</small></fieldset>
     <label class="campo"><span>Legenda</span><textarea name="texto" maxlength="8000" rows="7" aria-describedby="dica-texto">${esc(x?.texto ?? '')}</textarea><small id="dica-texto">Deixe uma linha em branco para separar parágrafos.</small></label>

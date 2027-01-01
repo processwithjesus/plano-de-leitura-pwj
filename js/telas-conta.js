@@ -9,7 +9,7 @@ const campoSenha = (rotulo, auto, dica = '') => `<div class="campo"><label for="
   ${dica ? `<small id="dica">${dica}</small>` : ''}</div>`;
 const erro = '<p class="erro" role="alert" hidden></p>';
 const botao = (texto) => `<button class="botao" type="submit">${texto} ${ic.seta}</button>`;
-const quadro = (titulo, apoio, corpo) => `<section class="painel"><div class="conta"><h1>${titulo}</h1>${apoio ? `<p class="apoio">${apoio}</p>` : ''}${corpo}</div></section>`;
+const quadro = (titulo, apoio, corpo) => `<section class="cartao quadro"><div class="conta"><h1>${titulo}</h1>${apoio ? `<p class="apoio">${apoio}</p>` : ''}${corpo}</div></section>`;
 
 const LINKS = {
   confirmar: ['email', 'Confirme sua conta', 'Falta só tocar no botão para ativar sua conta.', 'Confirmar minha conta'],
