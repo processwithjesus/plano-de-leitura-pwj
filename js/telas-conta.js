@@ -11,8 +11,17 @@ const erro = '<p class="erro" role="alert" hidden></p>';
 const botao = (texto) => `<button class="botao" type="submit">${texto} ${ic.seta}</button>`;
 const quadro = (titulo, apoio, corpo) => `<section class="painel"><div class="conta"><h1>${titulo}</h1>${apoio ? `<p class="apoio">${apoio}</p>` : ''}${corpo}</div></section>`;
 
-export function telaConta(qual) {
+const LINKS = {
+  confirmar: ['email', 'Confirme sua conta', 'Falta só tocar no botão para ativar sua conta.', 'Confirmar minha conta'],
+  redefinir: ['recovery', 'Crie uma nova senha', 'Toque no botão para continuar e escolher outra senha.', 'Continuar'],
+};
+export function telaConta(qual, codigo) {
   const c = atual();
+  if (LINKS[qual] && /^[\w-]{10,200}$/.test(codigo ?? '')) {
+    const [tipo, titulo, apoio, acao] = LINKS[qual];
+    return quadro(titulo, apoio, `<form data-form="confirmar" data-tipo="${tipo}" data-codigo="${codigo}">${erro}${botao(acao)}</form>`);
+  }
+  if (qual === 'vencido' || LINKS[qual]) return telaVencido();
   if (qual === 'nova-senha' && c) return quadro('Escolha uma nova senha', `Para a conta ${esc(c.email)}.`,
     `<form data-form="nova-senha">${campoSenha('Nova senha', 'new-password', 'Pelo menos 8 caracteres.')}${erro}${botao('Salvar senha')}</form>`);
   if (c && !c.expirada) return telaMinhaConta(c, qual === 'excluir');
@@ -57,7 +66,13 @@ function telaMinhaConta(c, excluindo) {
     <div class="acoes"><button class="botao claro" type="button" data-sair>Sair</button><a class="botao claro" href="#/conta/nova-senha">Trocar senha</a></div>
     <p class="troca"><a href="#/conta/excluir">Excluir minha conta</a></p>`);
 }
-export const telaConfirme = (email) => quadro('Confirme seu e-mail', `Enviamos uma mensagem para ${esc(email)}. Toque no link dela para ativar a conta.`,
-  '<p>Não chegou? Procure no spam e marque como “Não é spam”. Se você já tinha uma conta com esse e-mail, entre com sua senha.</p><p class="troca"><a href="#/conta/entrar">Ir para o login</a></p>');
+const telaVencido = () => quadro('Este link não vale mais', 'Ele venceu ou já foi usado. Sua conta pode já estar confirmada, então tente entrar primeiro.',
+  `<p><a class="botao" href="#/conta/entrar">Entrar com minha senha ${ic.seta}</a></p>
+  <form data-form="reenviar"><h2>Ainda não conseguiu entrar?</h2>${campoEmail()}${erro}<button class="botao claro" type="submit">Enviar outro e-mail</button></form>
+  <p class="troca">Era para trocar a senha? <a href="#/conta/senha">Pedir outro link</a></p>`);
+export const telaConfirme = (email, denovo) => quadro('Confirme seu e-mail', denovo ? `Se a conta de ${esc(email)} ainda não estava confirmada, enviamos outro e-mail. Use só o mais recente: os anteriores não valem mais.` : `Enviamos uma mensagem para ${esc(email)}. Abra e toque no botão para ativar a conta.`,
+  `<p>Não chegou? Procure no spam e marque como “Não é spam”. Se você já confirmou ou já tinha uma conta, entre com sua senha.</p>
+  <form data-form="reenviar"><input type="hidden" name="email" value="${esc(email)}">${erro}<button class="botao claro" type="submit">Enviar de novo</button></form>
+  <p class="troca"><a href="#/conta/entrar">Ir para o login</a></p>`);
 export const telaLinkEnviado = (email) => quadro('Olhe seu e-mail', `Se existir uma conta com ${esc(email)}, o link para trocar a senha chega em alguns minutos.`,
   '<p>Não chegou? Procure no spam e marque como “Não é spam”. Se pedir outro, use só o link mais recente.</p><p class="troca"><a href="#/conta/entrar">Voltar para o login</a></p>');

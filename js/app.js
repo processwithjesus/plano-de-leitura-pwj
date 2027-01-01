@@ -34,7 +34,7 @@ async function tela() {
       case 'ler': return await t.telaLer(b, +c);
       case 'feed': return conta.ativa ? await telaFeed(b, c) : t.telaPerdida();
       case 'sobre': return t.telaSobre();
-      case 'conta': return conta.ativa ? telaConta(b) : t.telaPerdida();
+      case 'conta': return conta.ativa ? telaConta(b, c) : t.telaPerdida();
       default: return t.telaPerdida();
     }
   } catch (e) { console.error(e); return t.telaErro(); }
@@ -205,8 +205,15 @@ main.addEventListener('change', async (e) => {
 });
 const FORMULARIOS = {
   async publicar(d, f) { const b = f.querySelector('[type=submit]'), nome = b.textContent; b.textContent = 'Publicando…'; const r = await publicar(d, f.dataset.id); b.textContent = nome; return r.erro ? r : { rota: '#/feed', aviso: f.dataset.id ? 'Publicação atualizada' : 'Publicado' }; },
-  async entrar(d) { const r = await conta.entrar(d.email.trim(), d.senha); return r.erro ? r : { rota: '#/hoje', aviso: 'Você entrou' }; },
+  async entrar(d) { const r = await conta.entrar(d.email.trim(), d.senha); return r.codigo === 'email_not_confirmed' ? { html: telaConfirme(d.email.trim()) } : r.erro ? r : { rota: '#/hoje', aviso: 'Você entrou' }; },
   async criar(d) { const r = await conta.criar(d.email.trim(), d.senha); return r.erro ? r : r.confirmar ? { html: telaConfirme(d.email.trim()) } : { rota: '#/hoje', aviso: 'Conta criada' }; },
+  async reenviar(d) { const r = await conta.reenviar(d.email.trim()); return r.erro ? r : { html: telaConfirme(d.email.trim(), true) }; },
+  async confirmar(_, f) {
+    const { tipo, codigo } = f.dataset, r = await conta.confirmar(codigo, tipo);
+    if (r.erro && r.codigo !== 'otp_expired') return r;
+    history.replaceState(null, '', location.pathname); // tira o código do endereço
+    return r.erro ? { rota: '#/conta/vencido' } : tipo === 'recovery' ? { rota: '#/conta/nova-senha' } : { rota: '#/hoje', aviso: 'E-mail confirmado. Sua conta está pronta.' };
+  },
   async senha(d) { const r = await conta.pedirSenha(d.email.trim()); return r.erro ? r : { html: telaLinkEnviado(d.email.trim()) }; },
   async 'nova-senha'(d) { const r = await conta.trocarSenha(d.senha); return r.erro ? r : { rota: '#/hoje', aviso: 'Senha alterada' }; },
   async excluir() { const r = await conta.excluir(); if (!r.erro) await lembrete.desligar(); return r.erro ? r : { rota: '#/hoje', aviso: 'Conta excluída' }; },

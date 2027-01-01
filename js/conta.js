@@ -59,7 +59,7 @@ export async function iniciar() {
     const { data } = await (await sb()).auth.getSession();
     if (data.session) assume(data.session.user);
     if (voltaDeEmail) {
-      if (!data.session || volta.has('error') || volta.has('error_code')) return { rota: '#/conta/entrar', aviso: 'O link venceu ou já foi usado. Peça um novo.' };
+      if (!data.session || volta.has('error') || volta.has('error_code')) return { rota: '#/conta/vencido' };
       return volta.get('type') === 'recovery' ? { rota: '#/conta/nova-senha' } : { rota: '#/hoje', aviso: 'E-mail confirmado. Sua conta está pronta.' };
     }
     sincronizar();
@@ -72,6 +72,7 @@ export async function iniciar() {
 
 /* Ações da conta: devolvem uma mensagem de erro, ou null se deu certo */
 const MENSAGENS = {
+  otp_expired: 'O link venceu ou já foi usado.',
   invalid_credentials: 'E-mail ou senha não conferem.',
   email_not_confirmed: 'Falta confirmar o e-mail. Procure a mensagem que enviamos, inclusive no spam.',
   user_already_exists: 'Já existe uma conta com este e-mail. Entre com sua senha.',
@@ -95,7 +96,7 @@ function traduz(e) {
   return MENSAGENS[e.code] ?? 'Algo deu errado. Tente de novo em alguns minutos.';
 }
 async function tenta(f) {
-  try { const { data, error } = await f(await sb()); return error ? { erro: traduz(error) } : { data }; } catch (e) { return { erro: traduz(e) }; }
+  try { const { data, error } = await f(await sb()); return error ? { erro: traduz(error), codigo: error.code } : { data }; } catch (e) { return { erro: traduz(e) }; }
 }
 export async function entrar(email, senha) {
   const r = await tenta((c) => c.auth.signInWithPassword({ email, password: senha }));
@@ -108,6 +109,13 @@ export async function criar(email, senha) {
   if (r.data.session) { assume(r.data.user); return { entrou: true }; }
   return { confirmar: true }; // com a confirmação ligada, o Supabase não revela se o e-mail já existia
 }
+// O link do e-mail só vale depois do toque no botão do app: assim, quem verifica links automaticamente não gasta a confirmação.
+export async function confirmar(token_hash, type) {
+  const r = await tenta((c) => c.auth.verifyOtp({ token_hash, type }));
+  if (r.data) assume(r.data.user);
+  return r;
+}
+export const reenviar = (email) => tenta((c) => c.auth.resend({ type: 'signup', email, options: { emailRedirectTo: site } }).then((r) => ({ ...r, data: true })));
 export const pedirSenha = (email) => tenta((c) => c.auth.resetPasswordForEmail(email, { redirectTo: site }).then((r) => ({ ...r, data: true })));
 export const trocarSenha = (senha) => tenta((c) => c.auth.updateUser({ password: senha }));
 
