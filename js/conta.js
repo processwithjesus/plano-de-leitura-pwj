@@ -2,6 +2,7 @@
 import { SUPABASE_URL, SUPABASE_CHAVE } from './config.js';
 import * as p from './progresso.js';
 import * as mk from './marcacoes.js';
+import * as metas from './metas.js';
 
 export const ativa = !!(SUPABASE_URL && SUPABASE_CHAVE);
 const SESSAO = 'pwj.sessao', CONTA = 'pwj.conta';
@@ -17,7 +18,7 @@ let expirada = false, saindo = false, situacao = 'sincronizado';
 const ouvintes = new Set();
 const avisa = () => ouvintes.forEach((f) => f());
 export const aoMudarConta = (f) => ouvintes.add(f);
-const faltam = () => p.pendentes().length + mk.pendentes().length;
+const faltam = () => p.pendentes().length + mk.pendentes().length + metas.pendentes().length;
 export const atual = () => conta && { ...conta, expirada, situacao, pendentes: faltam() };
 
 /* Cliente: só é carregado quando alguém entra ou já está em uma conta */
@@ -137,6 +138,7 @@ export async function excluir() {
 function esquece(apagar) {
   localStorage.removeItem(SESSAO); localStorage.removeItem(CONTA); localStorage.removeItem('pwj.feed');
   conta = null; expirada = false; saindo = false;
+  if (apagar) metas.apagar();
   p.sairDaConta({ apagar }); mk.sairDaConta({ apagar });
   avisa();
 }
@@ -152,6 +154,7 @@ export function sincronizar() {
 const TABELAS = [
   { nome: 'progresso', loja: p, chave: ['dia', 'leitura'], colunas: 'lida_em', linha: (m) => ({ dia: m.dia, leitura: m.leitura, lida_em: m.lida ? new Date(m.lida).toISOString() : null }) },
   { nome: 'marcacoes', loja: mk, chave: ['livro', 'capitulo', 'versiculo', 'tipo'], colunas: 'valor', linha: (m) => ({ livro: m.livro, capitulo: m.capitulo, versiculo: m.versiculo, tipo: m.tipo, valor: m.valor }) },
+  { nome: 'metas', loja: metas, chave: ['chave'], colunas: 'valor', linha: (m) => ({ chave: m.k, valor: m.valor }) },
 ];
 /** Devolve false se a pessoa trocou de conta no meio do caminho. */
 async function sincronizaTabela(c, { nome, loja, chave, colunas, linha }, id, ainda) {
@@ -189,8 +192,8 @@ async function ciclo() {
     if (!session) throw new TypeError('Failed to fetch'); // sem internet para renovar a sessão, ou sessão encerrada
     for (const t of TABELAS) {
       try { if (!(await sincronizaTabela(c, t, id, ainda))) return; } catch (e) {
-        // Marcações ainda não criadas no banco: o progresso continua sincronizando
-        if (t.loja === mk && ['PGRST205', '42P01'].includes(e.code)) console.warn('Falta rodar supabase/marcacoes.sql'); else throw e;
+        // Tabela ainda não criada no banco: o progresso continua sincronizando
+        if (t.loja !== p && ['PGRST205', '42P01'].includes(e.code)) console.warn(`Falta rodar supabase/${t.nome}.sql`); else throw e;
       }
     }
     marca('sincronizado');
@@ -202,7 +205,7 @@ async function ciclo() {
 }
 if (ativa) {
   let espera;
-  for (const loja of [p, mk]) loja.aoMudar(() => { if (conta && loja.pendentes().length) { clearTimeout(espera); espera = setTimeout(sincronizar, 800); } });
+  for (const loja of [p, mk, metas]) loja.aoMudar(() => { if (conta && loja.pendentes().length) { clearTimeout(espera); espera = setTimeout(sincronizar, 800); } });
   addEventListener('online', sincronizar);
   document.addEventListener('visibilitychange', () => { if (conta && (!document.hidden || faltam())) sincronizar(); });
   // Entrou ou saiu em outra aba

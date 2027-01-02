@@ -35,8 +35,8 @@ function pinta() {
   rotulo.textContent = t.rodando ? 'restantes' : 'em pausa';
   botao.textContent = t.rodando ? 'Pausar' : 'Continuar';
 }
-function rodar(sim) { if (!t) return; t.rodando = sim; antes = performance.now(); if (!sim) guardar(); acesa(sim); pinta(); }
-function parar() { guardar(); t = null; acesa(false); pinta(); }
+function rodar(sim) { if (!t) return; t.rodando = sim; antes = performance.now(); if (!sim) { guardar(); metas.avisar(); } acesa(sim); pinta(); }
+function parar() { guardar(); t = null; acesa(false); pinta(); metas.avisar(); }
 
 export function iniciar(segundos) { guardar(); metas.comecar(); t = { resta: segundos, solto: 0, rodando: false, saiu: false }; rodar(true); }
 /** Fora da leitura o tempo para; ao voltar para um texto, continua. */

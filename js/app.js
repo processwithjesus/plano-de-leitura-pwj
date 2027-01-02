@@ -196,6 +196,7 @@ main.addEventListener('change', async (e) => {
   if (r.erro) avisa(r.erro);
 });
 /* Metas, cronômetro e leituras para retomar */
+metas.aoMudar(() => { if (!/^#\/(ler|biblia|feed|marcados)/.test(location.hash)) desenha(); });
 const vai = (rota) => () => { location.hash = rota; };
 function retomou() {
   const { proxima, texto } = t.retomada();
@@ -207,7 +208,7 @@ main.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-tempo],[data-meta],[data-agora-nao],[data-versiculo]');
   if (!b) return;
   if (b.dataset.tempo) { cronometro.iniciar(+b.dataset.tempo); location.hash = b.dataset.destino; }
-  else if ('agoraNao' in b.dataset) { metas.agoraNao(); desenha(); }
+  else if ('agoraNao' in b.dataset) metas.agoraNao();
   else if (b.dataset.versiculo) {
     const d = b.dataset.versiculo;
     try { const v = await t.umVersiculo(d); cronometro.folha(v.titulo, v.html, [['Ler o resto', 'botao', vai(v.rota)], ['Por hoje é só', 'texto']]); } catch { avisa('Não foi possível abrir o versículo. Tente de novo.'); }
@@ -215,7 +216,7 @@ main.addEventListener('click', async (e) => {
     const m = b.dataset.meta, igual = +m === metas.ler().min;
     if (m === 'sem') metas.semMeta(); else metas.mudarTempo(+m);
     avisa(m === 'sem' ? 'Você pode escolher uma meta em Sua conta' : igual ? `Sua meta continua em ${m} minutos` : `Sua meta agora é de ${m} minutos`);
-    if (location.hash === '#/meta') location.hash = '#/hoje'; else desenha();
+    if (location.hash === '#/meta') location.hash = '#/hoje';
   }
 });
 /* Lembrete diário */
@@ -250,7 +251,7 @@ const FORMULARIOS = {
   },
   async senha(d) { const r = await conta.pedirSenha(d.email.trim()); return r.erro ? r : { html: telaLinkEnviado(d.email.trim()) }; },
   async 'nova-senha'(d) { const r = await conta.trocarSenha(d.senha); return r.erro ? r : { rota: '#/hoje', aviso: 'Senha alterada' }; },
-  async excluir() { const id = conta.atual()?.id, r = await conta.excluir(); if (!r.erro) { metas.apagar(id); await lembrete.desligar(); } return r.erro ? r : { rota: '#/hoje', aviso: 'Conta excluída' }; },
+  async excluir() { const r = await conta.excluir(); if (!r.erro) await lembrete.desligar(); return r.erro ? r : { rota: '#/hoje', aviso: 'Conta excluída' }; },
 };
 main.addEventListener('submit', async (e) => {
   e.preventDefault();

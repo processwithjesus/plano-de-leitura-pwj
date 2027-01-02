@@ -64,7 +64,7 @@ function telaMinhaConta(c, excluindo) {
   return quadro('Sua conta', esc(c.email), `<div class="sincronia ${c.situacao}"><p><strong>${t}</strong> ${d}${n && c.situacao !== 'sincronizando' ? ` ${n === 1 ? 'Falta enviar 1 marcação.' : `Faltam enviar ${n} marcações.`}` : ''}</p>
       ${c.situacao === 'erro' || c.situacao === 'semconexao' ? '<button class="botao claro" type="button" data-sincronizar>Tentar agora</button>' : ''}</div>
     ${telaLembrete()}
-    <section class="lembrete"><h2>Meta de leitura</h2><p>${meta().min ? `${meta().min} minutos por dia, neste aparelho.` : 'Escolha quanto tempo você quer ler por dia.'}</p><a class="botao claro" href="#/meta">${meta().min ? 'Mudar meta' : 'Escolher meta'}</a></section>
+    <section class="lembrete"><h2>Meta de leitura</h2><p>${meta().min ? `${meta().min} minutos por dia, em todos os seus aparelhos.` : 'Escolha quanto tempo você quer ler por dia.'}</p><a class="botao claro" href="#/meta">${meta().min ? 'Mudar meta' : 'Escolher meta'}</a></section>
     <div class="acoes"><button class="botao claro" type="button" data-sair>Sair</button><a class="botao claro" href="#/conta/nova-senha">Trocar senha</a></div>
     <p class="troca"><a href="#/conta/excluir">Excluir minha conta</a></p>`);
 }
