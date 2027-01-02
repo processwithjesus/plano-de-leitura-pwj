@@ -39,6 +39,9 @@ addEventListener('storage', (e) => { if (e.key === chave(dono)) { estado = abrir
 export const aoMudar = (f) => ouvintes.add(f);
 export const lida = (d, i) => !!estado.marcas[`${d}/${i}`]?.[0];
 export const quantas = (d) => [0, 1, 2].filter((i) => lida(d, i)).length;
+/** [["2027-01-04/0", quando foi lida], ...] */
+export const marcas = () => Object.entries(estado.marcas).filter(([, m]) => m[0]).map(([k, m]) => [k, m[0]]);
+export const donoAtual = () => dono;
 export const completo = (d) => quantas(d) === 3;
 
 function mudar(d, i, sim) {

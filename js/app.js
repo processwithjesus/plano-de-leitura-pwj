@@ -7,6 +7,8 @@ import * as conta from './conta.js';
 import { telaFeed, publicar, excluirPost, carregarMais, pintaGaleria, juntaFotos, mexeFoto, curtir } from './feed.js';
 import { telaConta, telaConfirme, telaLinkEnviado } from './telas-conta.js';
 import * as lembrete from './lembrete.js';
+import * as metas from './metas.js';
+import * as cronometro from './cronometro.js';
 import { ic } from './icones.js';
 import './tema.js';
 import { primeiraVez } from './tutorial.js';
@@ -20,8 +22,8 @@ $('.menu').innerHTML = MENU.map(([k, n]) => `<a href="#/${k}" data-aba="${k}">${
 /* Rotas */
 let vez = 0;
 async function tela() {
-  const [a = 'hoje', b, c] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  const aba = { dia: 'hoje', ler: 'hoje', marcados: 'biblia' }[a] ?? a;
+  const [a = 'hoje', b, c, modo] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const aba = { dia: 'hoje', ler: 'hoje', meta: 'hoje', retomar: 'hoje', marcados: 'biblia' }[a] ?? a;
   document.querySelectorAll('[data-aba]').forEach((x) => (x.dataset.aba === aba ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   const visitante = conta.ativa && !conta.atual();
   document.body.classList.toggle('visitante', visitante);
@@ -35,7 +37,9 @@ async function tela() {
       case 'progresso': return t.telaProgresso();
       case 'biblia': return c ? await t.telaCapitulo(b, +c) : b ? t.telaLivro(b) : t.telaBiblia();
       case 'marcados': return await t.telaMarcados(b);
-      case 'ler': return await t.telaLer(b, +c);
+      case 'ler': return await t.telaLer(b, +c, modo === 'retomar');
+      case 'meta': return t.telaMeta();
+      case 'retomar': return t.telaRetomar();
       case 'feed': return conta.ativa ? await telaFeed(b, c) : t.telaPerdida();
       case 'sobre': return t.telaSobre();
       case 'conta': return conta.ativa ? telaConta(b, c) : t.telaPerdida();
@@ -77,6 +81,7 @@ async function desenha({ novaPagina = false } = {}) {
   const rolagem = $('.abas')?.scrollLeft;
   main.innerHTML = html;
   naTela = location.hash;
+  if (novaPagina) cronometro.aoNavegar(document.body.classList.contains('lendo'));
   versos.pinta();
   if (novaPagina) {
     scrollTo(0, 0);
@@ -119,7 +124,7 @@ main.addEventListener('click', (e) => {
     const [d, i] = alvo(b.dataset.concluir);
     const destino = b.dataset.destino;
     marcar(d, i, true);
-    location.hash = destino;
+    if ('retomando' in b.dataset) retomou(); else location.hash = destino;
   } else if (b.dataset.nota) {
     notaEl.textContent = b.dataset.nota;
     notaEl.showPopover();
@@ -190,6 +195,29 @@ main.addEventListener('change', async (e) => {
   lista.innerHTML = r.html; botao.disabled = false; f.removeAttribute('aria-busy');
   if (r.erro) avisa(r.erro);
 });
+/* Metas, cronômetro e leituras para retomar */
+const vai = (rota) => () => { location.hash = rota; };
+function retomou() {
+  const { proxima, texto } = t.retomada();
+  cronometro.folha('Mais uma leitura feita!', `<p>${texto}</p>`, proxima
+    ? [[`Ler ${proxima.nome}`, 'botao', vai(proxima.rota)], ['Escolher outra', 'botao claro', vai('#/retomar')], ['Parar por hoje', 'texto', vai('#/hoje')]]
+    : [['Voltar para hoje', 'botao', vai('#/hoje')]]);
+}
+main.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-tempo],[data-meta],[data-agora-nao],[data-versiculo]');
+  if (!b) return;
+  if (b.dataset.tempo) { cronometro.iniciar(+b.dataset.tempo); location.hash = b.dataset.destino; }
+  else if ('agoraNao' in b.dataset) { metas.agoraNao(); desenha(); }
+  else if (b.dataset.versiculo) {
+    const d = b.dataset.versiculo;
+    try { const v = await t.umVersiculo(d); cronometro.folha(v.titulo, v.html, [['Ler o resto', 'botao', vai(v.rota)], ['Por hoje é só', 'texto']]); } catch { avisa('Não foi possível abrir o versículo. Tente de novo.'); }
+  } else {
+    const m = b.dataset.meta, igual = +m === metas.ler().min;
+    if (m === 'sem') metas.semMeta(); else metas.mudarTempo(+m);
+    avisa(m === 'sem' ? 'Você pode escolher uma meta em Sua conta' : igual ? `Sua meta continua em ${m} minutos` : `Sua meta agora é de ${m} minutos`);
+    if (location.hash === '#/meta') location.hash = '#/hoje'; else desenha();
+  }
+});
 /* Lembrete diário */
 main.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-lembrete],[data-adiar]');
@@ -209,6 +237,7 @@ main.addEventListener('change', async (e) => {
   avisa(r.erro ?? `Lembrete mudou para as ${h}`);
 });
 const FORMULARIOS = {
+  meta(d) { metas.escolher(+d.min, d.quando.trim()); return { rota: '#/hoje', aviso: 'Meta salva' }; },
   async publicar(d, f) { const b = f.querySelector('[type=submit]'), nome = b.textContent; b.textContent = 'Publicando…'; const r = await publicar(d, f.dataset.id); b.textContent = nome; return r.erro ? r : { rota: '#/feed', aviso: f.dataset.id ? 'Publicação atualizada' : 'Publicado' }; },
   async entrar(d) { const r = await conta.entrar(d.email.trim(), d.senha); return r.codigo === 'email_not_confirmed' ? { html: telaConfirme(d.email.trim()) } : r.erro ? r : { rota: '#/hoje', aviso: 'Você entrou' }; },
   async criar(d) { const r = await conta.criar(d.email.trim(), d.senha); return r.erro ? r : r.confirmar ? { html: telaConfirme(d.email.trim()) } : { rota: '#/hoje', aviso: 'Conta criada' }; },
@@ -221,7 +250,7 @@ const FORMULARIOS = {
   },
   async senha(d) { const r = await conta.pedirSenha(d.email.trim()); return r.erro ? r : { html: telaLinkEnviado(d.email.trim()) }; },
   async 'nova-senha'(d) { const r = await conta.trocarSenha(d.senha); return r.erro ? r : { rota: '#/hoje', aviso: 'Senha alterada' }; },
-  async excluir() { const r = await conta.excluir(); if (!r.erro) await lembrete.desligar(); return r.erro ? r : { rota: '#/hoje', aviso: 'Conta excluída' }; },
+  async excluir() { const id = conta.atual()?.id, r = await conta.excluir(); if (!r.erro) { metas.apagar(id); await lembrete.desligar(); } return r.erro ? r : { rota: '#/hoje', aviso: 'Conta excluída' }; },
 };
 main.addEventListener('submit', async (e) => {
   e.preventDefault();

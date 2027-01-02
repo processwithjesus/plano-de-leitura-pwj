@@ -330,6 +330,38 @@ a.diazinho:hover { background: var(--sobre); }
 .certeza { color: var(--vermelho-texto); font-weight: 700; }
 #nota { position: fixed; inset: auto; margin: 0; max-width: min(22rem, calc(100vw - 24px)); border: 0; border-radius: var(--r-m); padding: .8rem 1rem; background: var(--marrom); color: var(--claro); line-height: 1.4; }
 
+/* ---------- Metas, cronômetro e leituras para retomar ---------- */
+.meta { display: grid; gap: .7rem; }
+.meta .acoes .botao, .recado .acoes .botao { flex: 1 1 auto; }
+.meta a.texto { display: inline-flex; align-items: center; }
+.recado .acoes { margin-top: .8rem; }
+.meta-feita { display: flex; align-items: center; gap: .9rem; }
+.meta-feita i { flex: none; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: var(--r-m); background: var(--verde); color: var(--tinta); }
+.meta-feita svg { stroke-width: 3; }
+.opcoes { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: .5rem; }
+.opcoes label { position: relative; display: flex; align-items: center; gap: .9rem; padding: .8rem 1rem; border: 2px solid var(--linha); border-radius: var(--r); cursor: pointer; }
+.opcoes label:hover { border-color: var(--contorno); }
+.opcoes label:has(:checked) { border-color: var(--verde); background: var(--verde-suave); }
+.opcoes label:has(:focus-visible) { outline: 3px solid var(--texto); outline-offset: 2px; }
+.opcoes input { position: absolute; opacity: 0; }
+.opcoes b { flex: none; width: 3.9rem; font-size: 1.25rem; }
+.opcoes span { line-height: 1.3; }
+.opcoes small { display: block; font-size: .9375rem; color: var(--texto-2); }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#tempo { position: fixed; z-index: 5; left: calc(50% + var(--lado) / 2); translate: -50% 0; bottom: calc(1rem + env(safe-area-inset-bottom)); width: min(26rem, calc(100vw - 2 * var(--margem))); display: flex; align-items: center; gap: .75rem; padding: .6rem .6rem .6rem 1.1rem; border-radius: var(--r); background: var(--marrom); color: var(--claro); box-shadow: var(--sombra); }
+#tempo b { font-size: 1.5rem; line-height: 1; }
+#tempo span { flex: 1; font-size: .9375rem; }
+#tempo .botao { min-height: 2.75rem; padding: .4rem 1rem; }
+body:not(.lendo) #tempo, .com-barra #tempo { display: none; }
+.lendo.com-tempo:not(.com-barra) .palco { padding-bottom: 7rem; }
+#folha { width: min(30rem, 100vw); max-width: none; max-height: calc(100dvh - 1.5rem); overflow: auto; margin: auto auto 0; border: 0; border-radius: 1.75rem 1.75rem 0 0; padding: 1.5rem var(--margem) calc(1.25rem + env(safe-area-inset-bottom)); color: inherit; background: var(--base); }
+#folha::backdrop { background: #17150f99; }
+#folha h2 { font-size: 1.625rem; margin-bottom: .5rem; }
+.folha-botoes { display: grid; gap: .6rem; margin-top: 1.1rem; }
+.folha-botoes .texto { justify-self: center; }
+.um-verso { font-size: var(--escritura); line-height: 1.6; }
+@media (min-width: 44rem) { #folha { margin-block: auto; border-radius: 1.75rem; padding: 1.75rem; } }
+
 /* ---------- Feed ---------- */
 .feed { width: min(100%, 36rem); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--vao); }
 .post { background: var(--base); border: 1px solid var(--linha); border-radius: var(--r); overflow: hidden; padding-bottom: 1.25rem; }

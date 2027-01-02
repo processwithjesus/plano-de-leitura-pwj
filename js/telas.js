@@ -5,6 +5,7 @@ import {
 import { lida, quantas, completo, resumo, livrosCompletos, capituloLido, parada } from './progresso.js';
 import { CORES, lista as marcados } from './marcacoes.js';
 import { ic } from './icones.js';
+import { METAS, versiculosDe, minutos, situacao as situacaoMeta, retomar } from './metas.js';
 import { fraseDoDia } from './frases.js';
 import { ativa as temContas } from './conta.js';
 import { convidar, situacao as situacaoLembrete } from './lembrete.js';
@@ -30,10 +31,52 @@ const situacao = (d) => {
 };
 const SITUACAO = { completo: 'completo', parte: 'lido em parte', atras: 'ficou para trás', aler: 'a ler' };
 
-// Estimativa: cerca de 23 palavras por versículo, a 200 palavras por minuto.
-const versiculosDe = (l) => l[2].reduce((s, [, a, b]) => s + b - a + 1, 0);
-const minutos = (ls) => Math.max(1, Math.round(ls.reduce((s, l) => s + versiculosDe(l), 0) * 23 / 200));
 const topoTela = (titulo, apoio, acoes = '') => `<header class="topo-tela"><div><h1>${titulo}</h1>${apoio ? `<p class="apoio">${apoio}</p>` : ''}</div>${acoes}</header>`;
+
+/* ---------- Metas e leituras para retomar ---------- */
+function blocoMeta(d, vez, n) {
+  const m = situacaoMeta(), h = hoje(), ontem = somaDias(h, -1), feitos = Math.floor(m.segundos / 60);
+  const volta = !m.segundos && !n && ontem >= PRIMEIRO && !quantas(ontem);
+  const recado = volta ? '<section class="recado"><p><strong>Que bom ter você de volta.</strong></p><p>Leia o que conseguir hoje, mesmo que não dê para ler tudo. O importante é continuar lendo.</p></section>' : '';
+  if (!m.min) return recado + (m.semMeta || volta || n === 3 ? '' : `<section class="cartao meta"><h2>Quer uma meta de leitura?</h2><p>Comece com 5 minutos por dia e aumente quando quiser.</p><div class="acoes"><a class="botao" href="#/meta">Escolher meta</a><button class="texto" type="button" data-meta="sem">Agora não</button></div></section>`);
+  if (m.feita) return `<section class="cartao meta-feita"><i>${ic.check}</i><div><h2>Meta cumprida</h2><p>Cerca de ${pl(Math.max(1, Math.round(m.segundos / 60)), 'minuto', 'minutos')} de leitura hoje.</p></div></section>${m.subir && !(n === 3 && retomar().length)
+    ? `<section class="recado"><p><strong>Você cumpriu sua meta em ${m.cumpridos} dias.</strong></p><p>${m.subir === 10 ? 'Quer tentar 10 minutos e fazer as três leituras?' : 'Quer tentar 15 minutos e escrever uma reflexão?'}</p><div class="acoes"><button class="botao" type="button" data-meta="${m.subir}">Tentar ${m.subir} minutos</button><button class="texto" type="button" data-meta="${m.min}">Ficar em ${m.min}</button></div></section>` : ''}`;
+  const falta = Math.max(10, m.min * 60 - m.segundos);
+  const apoio = n === 3 ? 'Falta marcar um versículo ou escrever uma reflexão.' : !m.segundos && m.quando && !volta ? `${esc(m.quando)}, abra a leitura e comece.` : '';
+  return `${recado}<section class="cartao meta"><div class="linha-titulo"><h2>Meta de hoje</h2><p>${feitos} de ${m.min} min</p></div>${barra(Math.min(1, m.segundos / 60 / m.min), 'Meta de hoje')}${apoio ? `<p>${apoio}</p>` : ''}
+    <div class="acoes"><button class="botao" type="button" data-tempo="${falta}" data-destino="#/ler/${d}/${vez ?? 2}">${m.segundos ? `Continuar, ${Math.ceil(falta / 60) === 1 ? 'falta 1 min' : `faltam ${Math.ceil(falta / 60)} min`}` : `Ler ${volta ? '' : 'por '}${m.min} minutos`}</button>${volta ? `<button class="texto" type="button" data-versiculo="${d}">Só um versículo</button>` : '<a class="texto" href="#/meta">Mudar meta</a>'}</div></section>`;
+}
+const nomeMin = ({ l }) => `${nomeLeitura(l)}, ${minutos([l])} min`;
+const rotaRetomar = ({ d, k }) => `#/ler/${d}/${k}/retomar`;
+const blocoRetomar = (r) => `<section class="cartao meta"><h2>Quer retomar uma leitura?</h2><p>${r.length === 1 ? 'Há uma esperando por você.' : `Há ${num(r.length)} esperando por você. Uma curta já ajuda.`}</p><a class="botao" href="${rotaRetomar(r[0])}">Ler ${nomeMin(r[0])} ${ic.seta}</a><div class="acoes">${r.length > 1 ? '<a class="texto" href="#/retomar">Escolher outra</a>' : ''}<button class="texto" type="button" data-agora-nao>Agora não</button></div></section>`;
+
+const NA_LISTA = 20;
+export function telaRetomar() {
+  const r = retomar(), voltar = `<a class="voltar" href="#/hoje">${ic.volta} Leitura de hoje</a>`;
+  if (!r.length) return `${voltar}${topoTela('Leituras para retomar', 'Tudo em dia. Não há nada para retomar.')}`;
+  return `${voltar}${topoTela('Leituras para retomar', 'Leia o que der. Não precisa fazer tudo de uma vez.')}
+    <section class="dia"><div class="acoes"><button class="botao claro" type="button" data-tempo="300" data-destino="${rotaRetomar(r[0])}">Ler por 5 minutos</button></div>
+    <ol class="leituras">${r.slice(0, NA_LISTA).map((x) => `<li>${check(x.d, x.k, nomeLeitura(x.l))}<a href="${rotaRetomar(x)}">${sigla(x.l, x.k)}<span class="nome"><strong>${nomeHtml(x.l)}</strong><small>${dataLonga(x.d).split(', ')[1]}, ${minutos([x.l])} min</small></span><em>Ler ${ic.seta}</em></a></li>`).join('')}</ol>
+    ${r.length > NA_LISTA ? `<p class="apoio">Estas são as ${NA_LISTA} mais curtas de ${num(r.length)}. As outras estão no <a href="#/plano">Plano</a>.</p>` : ''}</section>`;
+}
+/** Título, texto e próxima leitura da folha que aparece ao terminar uma leitura retomada. */
+export function retomada() {
+  const r = retomar();
+  return { proxima: r[0] && { rota: rotaRetomar(r[0]), nome: nomeMin(r[0]) }, texto: !r.length ? 'Você retomou todas. Está em dia com o plano.' : `${r.length === 1 ? 'Há mais uma' : `Há mais ${num(r.length)}`} esperando por você. Quer seguir para a próxima?` };
+}
+export function telaMeta() {
+  const m = situacaoMeta();
+  return `<a class="voltar" href="#/hoje">${ic.volta} Leitura de hoje</a><section class="cartao quadro"><div class="conta"><h1>Quanto você quer ler por dia?</h1><p class="apoio">Comece pequeno. Dá para mudar quando quiser.</p>
+    <form data-form="meta"><fieldset class="opcoes"><legend class="so-leitor">Tempo por dia</legend>${Object.entries(METAS).map(([n, [nome, o]]) => `<label><input type="radio" name="min" value="${n}" ${+n === (m.min || 5) ? 'checked' : ''}><b>${n} min</b><span>${nome}<small>${o}</small></span></label>`).join('')}</fieldset>
+    <label class="campo"><span>Quando você vai ler?</span><input name="quando" maxlength="40" autocomplete="off" placeholder="Ex.: Depois do café" value="${esc(m.quando ?? '')}"></label>
+    <p class="apoio">Com 5 minutos por dia, você não termina a Bíblia em 2027. Mas lê todos os dias, e pode aumentar depois.</p>
+    <p class="erro" role="alert" hidden></p><button class="botao" type="submit">Salvar minha meta</button></form>${m.min ? '<p class="troca"><button class="texto" type="button" data-meta="sem">Ficar sem meta</button></p>' : ''}</div></section>`;
+}
+/** O primeiro versículo do salmo ou provérbio do dia; sem eles, o do Novo Testamento. */
+export async function umVersiculo(d) {
+  const ls = dias[indiceDia[d]].l, k = ['sl', 'pv'].includes(ls[1][0]) ? 1 : 2, [id, , [[c, de]]] = ls[k], b = await carregaLivro(id);
+  return { rota: `#/ler/${d}/${k}`, titulo: refVerso(`${id}/${c}/${de}`), html: `<p class="um-verso">${texto(b[c - 1].v[de - 1].replace(/⟪.*?⟫/g, ''))}</p>` };
+}
 
 /* ---------- Hoje ---------- */
 export function telaDia(d) {
@@ -57,6 +100,7 @@ export function telaDia(d) {
   if (h < PRIMEIRO && d === PRIMEIRO) { const f = diasEntre(h, PRIMEIRO); apoio = `O plano começa ${f === 1 ? 'amanhã' : `em ${f} dias`}. Se quiser, pode ir na frente.`; }
   if (h > ULTIMO && d === ULTIMO) apoio = 'O plano de 2027 terminou. Você ainda pode completar os dias que faltam.';
 
+  const aRetomar = d === h && n === 3 && situacaoMeta().agoraNao !== h ? retomar() : [];
   const seguinte = dias[i + 1]?.d;
   const fim = n < 3 ? '' : `<div class="fim"><p><strong>Dia completo.</strong> ${d === ULTIMO ? 'Você chegou ao último dia do plano.' : d < h ? 'Um a menos para trás.' : 'Volte amanhã.'}</p>${d !== h && d < h && r.atrasados.length ? `<a class="botao" href="#/dia/${r.atrasados[0]}">Próximo dia pendente ${ic.seta}</a>` : seguinte ? `<a class="botao" href="#/dia/${seguinte}">Ver ${dataLonga(seguinte).split(',')[0]} ${ic.seta}</a>` : ''}</div>`;
   const leitura = (l, k) => {
@@ -73,6 +117,8 @@ export function telaDia(d) {
   <section class="dia" aria-labelledby="t-leituras">
     ${parou && parou.d !== d && d === diaAtual() ? `<a class="retomar" href="#/ler/${parou.d}/${parou.i}"><span>Você parou em <strong>${refVerso(parou.v)}</strong>, leitura de ${dataLonga(parou.d).split(', ')[1]}</span><em>Continuar ${ic.seta}</em></a>` : ''}
     ${fim}
+    ${d === diaAtual() && h <= ULTIMO ? blocoMeta(d, vez, n) : ''}
+    ${aRetomar.length ? blocoRetomar(aRetomar) : ''}
     <div class="linha-titulo"><h2 id="t-leituras">Três leituras</h2><p>${n === 3 ? 'Todas lidas' : `${n ? `${n} de 3 lidas, faltam` : 'Ao todo,'} uns ${minutos(dia.l.filter((_, k) => !lida(d, k)))} min`}</p></div>
     <ol class="leituras">${dia.l.map(leitura).join('')}</ol>
     <div class="conversa">
@@ -88,7 +134,7 @@ export function telaDia(d) {
       <p>${num(r.capitulos)} de ${num(TOTAL_CAPITULOS)} capítulos${r.sequencia > 1 ? `<br>${r.sequencia} dias seguidos` : ''}</p>
       <span class="ir">Ver progresso ${ic.seta}</span>
     </a>
-    ${r.atrasados.length ? `<div class="cartao pendente"><h2>${r.atrasados.length === 1 ? 'Um dia ficou' : `${num(r.atrasados.length)} dias ficaram`} para trás</h2><p>Continue no de hoje e siga junto com o grupo. O resto pode esperar um dia mais calmo.</p><a class="ir" href="#/dia/${r.atrasados[0]}">Abrir ${dataLonga(r.atrasados[0]).split(', ')[1]} ${ic.seta}</a></div>` : ''}
+    ${r.atrasados.length && !aRetomar.length ? `<div class="cartao pendente"><h2>${pl(r.atrasados.length, 'dia', 'dias')} para retomar</h2><p>Continue no de hoje e siga junto com o grupo. O resto pode esperar um dia mais calmo.</p><a class="ir" href="#/dia/${r.atrasados[0]}">Abrir ${dataLonga(r.atrasados[0]).split(', ')[1]} ${ic.seta}</a></div>` : ''}
     ${convidar() ? `<div class="cartao convite"><h2>Quer um lembrete para ler?</h2><p>${situacaoLembrete() === 'instalar' ? 'Instale o app na Tela de Início e escolha o melhor horário.' : 'Uma notificação por dia, no horário que você escolher.'}</p><div class="acoes"><a class="botao" href="#/conta">Escolher horário</a><button class="texto" type="button" data-adiar>Agora não</button></div></div>` : ''}
   </aside></div>`;
 }
@@ -227,7 +273,7 @@ const moldura = (voltar, rotulo, corpo, fim, trio = '') => `<section class="leit
   <p class="dica-verso" hidden>Toque em um versículo para marcar com cor ou escrever uma reflexão.</p>
   <div class="escritura">${corpo}</div><div class="leitor-fim">${fim}</div></section>`;
 
-export async function telaLer(d, k) {
+export async function telaLer(d, k, retomando) {
   const dia = dias[indiceDia[d]], l = dia?.l[k];
   if (!l) return telaPerdida();
   const b = await carregaLivro(l[0]);
@@ -238,7 +284,8 @@ export async function telaLer(d, k) {
   const fim = ja
     ? `<p class="ja">${ic.check} Leitura marcada</p><a class="botao" href="${destino}">${outra === undefined ? 'Voltar para o dia' : `Ir para ${nomeLeitura(dia.l[outra])}`} ${ic.seta}</a><button class="texto" type="button" data-ler="${d}/${k}">Desmarcar</button>`
     : `<button class="botao" type="button" data-concluir="${d}/${k}" data-destino="${destino}">${ic.check} Marcar e ${segue}</button>`;
-  return moldura(`#/dia/${d}`, dataLonga(d).split(', ')[1], l[2].map(([c, de, ate]) => versos(livro[l[0]], b[c - 1], c, de, ate)).join(''), fim,
+  const fimRetomar = ja ? `<p class="ja">${ic.check} Leitura marcada</p><a class="botao" href="#/retomar">Leituras para retomar ${ic.seta}</a>` : `<button class="botao" type="button" data-concluir="${d}/${k}" data-retomando>${ic.check} Marcar como lida</button>`;
+  return moldura(retomando ? '#/retomar' : `#/dia/${d}`, dataLonga(d).split(', ')[1], l[2].map(([c, de, ate]) => versos(livro[l[0]], b[c - 1], c, de, ate)).join(''), retomando ? fimRetomar : fim,
     `<nav class="trio" aria-label="Leituras do dia">${dia.l.map((x, i) => `<a href="#/ler/${d}/${i}" ${i === k ? 'aria-current="page"' : ''} aria-label="${nomeLeitura(x)}${lida(d, i) ? ', lida' : ''}"><i class="t${i}">${livro[x[0]].sigla}</i><span>${livro[x[0]].v.length === 1 ? livro[x[0]].nome : x[1]}</span>${lida(d, i) ? ic.check : ''}</a>`).join('')}</nav>`);
 }
 

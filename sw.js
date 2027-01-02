@@ -1,7 +1,7 @@
 // Funciona sem internet: o app e a Bíblia inteira ficam guardados no aparelho.
 // Ao mudar arquivos em data/, fonts/ ou img/, aumente FIXOS para baixar tudo de novo.
-const APP = 'pwj-app-v14', FIXOS = 'pwj-fixos-v1';
-const CASCA = ['./', 'css/app.css', 'js/app.js', 'js/dados.js', 'js/progresso.js', 'js/telas.js', 'js/frases.js', 'js/icones.js', 'js/tema.js', 'js/tutorial.js', 'js/config.js', 'js/conta.js', 'js/feed.js', 'js/marcacoes.js', 'js/versos.js', 'js/lembrete.js', 'js/telas-conta.js', 'js/vendor/supabase.js', 'manifest.webmanifest'];
+const APP = 'pwj-app-v15', FIXOS = 'pwj-fixos-v1';
+const CASCA = ['./', 'css/app.css', 'js/app.js', 'js/dados.js', 'js/progresso.js', 'js/metas.js', 'js/cronometro.js', 'js/telas.js', 'js/frases.js', 'js/icones.js', 'js/tema.js', 'js/tutorial.js', 'js/config.js', 'js/conta.js', 'js/feed.js', 'js/marcacoes.js', 'js/versos.js', 'js/lembrete.js', 'js/telas-conta.js', 'js/vendor/supabase.js', 'manifest.webmanifest'];
 const ESSENCIAIS = ['data/plano.json', 'fonts/d-din-400.woff2', 'fonts/d-din-700.woff2', 'fonts/d-din-400italic.woff2', 'img/logo-pwj-claro.png', 'img/favicon-64.png', 'img/app-192.png', 'img/icone-claro.png'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
@@ -35,6 +35,23 @@ self.addEventListener('fetch', (e) => {
   })());
 });
 
+const INCENTIVOS = [
+  'Leia mesmo que não consiga ler tudo.',
+  'Hoje é um bom dia para retomar a leitura.',
+  'Cinco minutos já contam. Vamos?',
+  'Comece por uma leitura. As outras podem vir depois.',
+  'Um pouco da Palavra hoje vale mais do que esperar o dia ideal.',
+  'Sua leitura está esperando por você.',
+  'Não precisa estar em dia para abrir a Bíblia hoje.',
+  'Separe um momento tranquilo e leia um trecho.',
+  'O importante é continuar lendo, no seu ritmo.',
+  'Que tal começar pela leitura mais curta de hoje?',
+  'Ore, abra a Bíblia e leia o que conseguir.',
+  'Dia corrido? Leia um versículo e volte mais tarde.',
+  'Hoje todo mundo no plano lê este mesmo trecho.',
+  'Leia com calma. Não é uma corrida.',
+  'Um dia de cada vez. Vamos ao de hoje?',
+];
 /* Lembrete diário: a notificação chega vazia e o texto é montado aqui, com o plano guardado no aparelho */
 async function lembrar() {
   let corpo = 'Abra o app para ver as leituras.', titulo = 'Sua leitura de hoje';
@@ -43,6 +60,7 @@ async function lembrar() {
     const d = new Date(), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const dia = dias.find((x) => x.d === iso), nome = ([id, r]) => { const l = livros.find((x) => x.id === id); return l.v.length === 1 ? l.nome : `${l.nome} ${r}`; };
     if (dia) corpo = dia.l.map(nome).join(', ').replace(/, ([^,]*)$/, ' e $1');
+    if (dia) corpo = `${INCENTIVOS[dias.indexOf(dia) % INCENTIVOS.length]}\n${corpo}`;
     else if (iso < dias[0].d) { titulo = 'Lembrete funcionando'; corpo = 'O plano começa em 4 de janeiro. Você vai receber as leituras do dia por aqui.'; }
     else { titulo = 'Plano de Leitura PWJ'; corpo = 'O plano de 2027 terminou.'; }
   } catch {}
